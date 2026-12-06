@@ -10,9 +10,9 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 # Supabase 클라이언트 초기화
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
-# Gemini AI 초기화
+# Gemini AI 초기화 (안정적인 모델명 사용)
 genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel('gemini-1.5-flash')
+model = genai.GenerativeModel('gemini-1.5-flash-latest')
 
 def clean_and_summarize(title: str, content: str):
     prompt = f"""
@@ -30,7 +30,6 @@ def clean_and_summarize(title: str, content: str):
     try:
         response = model.generate_content(prompt)
         text = response.text.strip()
-        # 혹시 마크다운 코드블록(```json ... ```)이 포함되어 있다면 제거
         if text.startswith("```"):
             text = text.split("```")[1]
             if text.startswith("json"):
@@ -41,7 +40,6 @@ def clean_and_summarize(title: str, content: str):
         return json.loads(text)
     except Exception as e:
         print(f"Gemini AI 파싱 에러 (기본값 대체): {e}")
-        # AI 에러 발생 시 기본값 반환
         return {
             "title": title,
             "summary": content[:50],
@@ -53,7 +51,6 @@ def clean_and_summarize(title: str, content: str):
 def main():
     print("🚀 앱테크 자동 수집 및 AI 정제 파이프라인 시작...")
     
-    # 테스트용 수집 데이터
     sample_scraped_items = [
         {
             "raw_title": "[토스] 행운퀴즈 실시간 정답 공유",
@@ -63,19 +60,14 @@ def main():
     ]
 
     for item in sample_scraped_items:
-        # 중복 체크 (source_id 기준)
         existing = supabase.table("events").select("id").eq("source_id", item["source_id"]).execute()
         if existing.data:
             print(f"이미 존재하는 항목 스킵: {item['source_id']}")
             continue
 
-        # AI 정제
         parsed = clean_and_summarize(item["raw_title"], item["raw_content"])
-        
-        # 하이브리드 등록 시스템: 추천인 필수면 pending, 아니면 active
         status = "pending" if parsed.get("is_referral", False) else "active"
 
-        # Supabase 저장 데이터 구성
         row_data = {
             "title": parsed.get("title", item["raw_title"]),
             "summary": parsed.get("summary", ""),
@@ -92,3 +84,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
