@@ -44,6 +44,7 @@
   <button class="tab" data-cat="선착순혜택">선착순혜택</button>
   <button class="tab" data-cat="앱테크추천">앱테크추천</button>
   <button class="tab" data-cat="핫딜">핫딜</button>
+  <button class="tab" data-cat="toss">toss</button>
 </div>
 
 <main class="feed" id="feed">
@@ -53,19 +54,20 @@
 <script>
   const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
+  
+  // db 변수명에 맞게 수정 완료
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   let eventsData = [];
   let selectedCat = '전체';
 
   async function fetchEvents() {
-    // 수정 코드 예시 (active와 published 모두 가져오기)
-     const { data, error } = await supabase
-    .from('events')
-    .select('*')
-    .in('status', ['active', 'published'])
-    .order('created_at', { ascending: false });
-
+    // db.from으로 수정하여 에러 해결
+    const { data, error } = await db
+      .from('events')
+      .select('*')
+      .in('status', ['active', 'published'])
+      .order('created_at', { ascending: false });
 
     if (error) {
       document.getElementById('feed').innerHTML = `<div class="empty">데이터 로딩 실패: ${error.message}</div>`;
@@ -97,7 +99,7 @@
         ${item.summary ? `<div class="summary">${item.summary}</div>` : ''}
         <div class="btn-group">
           ${item.referral_code ? `<button class="btn btn-copy" onclick="copyCode('${item.referral_code}')">코드 복사: ${item.referral_code}</button>` : ''}
-          <a class="btn btn-link" href="${item.target_url}" target="_blank" rel="noopener">혜택 받으러 가기</a>
+          <a class="btn btn-link" href="${item.url || item.target_url || '#'}" target="_blank" rel="noopener">혜택 받으러 가기</a>
         </div>
       </article>
     `).join('');
