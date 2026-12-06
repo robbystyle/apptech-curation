@@ -75,8 +75,9 @@ def clean_and_summarize(title: str, content: str):
     - reward: 예상 혜택 (예: '랜덤 포인트')
     """
     try:
+        # 구글 로그가 권장하는 최신 모델로 변경
         response = client.models.generate_content(
-            model='gemini-2.5-flash',
+            model='gemini-3.5-flash-lite',
             contents=prompt,
         )
         text = response.text.strip()
