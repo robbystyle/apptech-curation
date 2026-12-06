@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>체리줍줍 관리자 - 승인 대기함</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; }
+  body { background: #f1f2f6; color: #2f3542; max-width: 600px; margin: 0 auto; padding: 16px; }
+  .box { background: #fff; border-radius: 14px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+  h2 { font-size: 18px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+  input, select, textarea { width: 100%; padding: 11px; margin-bottom: 10px; border: 1px solid #dfe4ea; border-radius: 8px; font-size: 14px; }
+  .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .btn-primary { background: #2ed573; color: #fff; }
+  .btn-dark { background: #2f3542; color: #fff; }
+  .btn-del { background: #ff4757; color: #fff; width: auto; padding: 8px 12px; font-size: 12px; }
+  .pending-card { border: 2px solid #ffa502; border-radius: 12px; padding: 14px; margin-bottom: 12px; background: #fffdf9; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; background: #ffa502; color: #fff; padding: 3px 8px; border-radius: 4px; margin-bottom: 6px; }
+  .row { display: flex; gap: 8px; }
+</style>
+</head>
+<body>
+
+<!-- 1. 로그인 영역 -->
+<div class="box" id="loginSection">
+  <h2>🔐 관리자 로그인</h2>
+  <input type="email" id="email" placeholder="관리자 이메일">
+  <input type="password" id="password" placeholder="비밀번호">
+  <button class="btn btn-dark" onclick="login()">로그인</button>
+</div>
+
+<!-- 2. 관리자 대시보드 (로그인 후 표시) -->
+<div id="adminSection" style="display:none;">
+  <div class="box">
+    <h2>
+      <span>⏳ 승인 대기 목록 (<span id="pendingCount">0</span>건)</span>
+      <button onclick="logout()" style="font-size:12px; background:none; border:none; color:#747d8c; cursor:pointer;">로그아웃</button>
+    </h2>
+    <p style="font-size:12px; color:#747d8c; margin-bottom:14px;">추천인 입력이 필요한 이벤트입니다. 본인 코드나 초대 링크를 넣고 승인하세요.</p>
+    <div id="pendingList">불러오는 중...</div>
+  </div>
+
+  <div class="box">
+    <h2>✍️ 새 이벤트 직접 등록 (즉시 게시)</h2>
+    <select id="newCat">
+      <option value="앱테크추천">앱테크추천</option>
+      <option value="오늘의퀴즈">오늘의퀴즈</option>
+      <option value="선착순혜택">선착순혜택</option>
+      <option value="핫딜">핫딜</option>
+    </select>
+    <input type="text" id="newTitle" placeholder="제목 (예: OO페이 신규가입 5,000원 즉시 지급)">
+    <input type="text" id="newReward" placeholder="강조 혜택 (예: 5,000P 즉시 적립)">
+    <textarea id="newSummary" rows="3" placeholder="참여 방법 요약"></textarea>
+    <input type="text" id="newPeriod" placeholder="이벤트 기간 (예: ~12/31까지)">
+    <input type="text" id="newCode" placeholder="내 추천인 코드 (선택)">
+    <input type="url" id="newUrl" placeholder="이벤트/초대 링크 (https://...)">
+    <button class="btn btn-dark" onclick="createDirectEvent()">즉시 게시하기</button>
+  </div>
+</div>
+
+<script>
+  const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  async function checkSession() {
+    const { data: { session } } = await db.auth.getSession();
+    if (session) {
+      document.getElementById('loginSection').style.display = 'none';
+      document.getElementById('adminSection').style.display = 'block';
+      loadPendingEvents();
+    }
+  }
+
+  async function login() {
+    const email = document.getElementById('email').value;
+    const password = document.getElementById('password').value;
+    const { error } = await db.auth.signInWithPassword({ email, password });
+    if (error) alert('로그인 실패: ' + error.message);
+    else checkSession();
+  }
+
+  async function logout() {
+    await db.auth.signOut();
+    location.reload();
+  }
+
+  async function loadPendingEvents() {
+    const { data, error } = await db
+      .from('events')
+      .select('*')
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false });
+
+    const list = document.getElementById('pendingList');
+    document.getElementById('pendingCount').innerText = data ? data.length : 0;
+
+    if (!data || data.length === 0) {
+      list.innerHTML = '<p style="text-align:center; color:#a4b0be; padding:20px;">승인 대기 중인 이벤트가 없습니다.</p>';
+      return;
+    }
+
+    list.innerHTML = data.map(item => `
+      <div class="pending-card">
+        <span class="tag">${item.category} · 추천인 필수</span>
+        <h3 style="font-size:15px; margin-bottom:6px;">${item.title}</h3>
+        <p style="font-size:13px; color:#57606f; margin-bottom:10px;">${item.summary || ''}</p>
+        <input type="text" id="code-${item.id}" placeholder="내 추천인 코드 입력 (예: CHERRY77)" value="${item.referral_code || ''}">
+        <input type="url" id="url-${item.id}" placeholder="내 초대 링크로 수정" value="${item.target_url}">
+        <div class="row">
+          <button class="btn btn-primary" onclick="approveEvent(${item.id})">✅ 승인 및 즉시 게시</button>
+          <button class="btn btn-del" onclick="deleteEvent(${item.id})">삭제</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function approveEvent(id) {
+    const code = document.getElementById(`code-${id}`).value.trim();
+    const url = document.getElementById(`url-${id}`).value.trim();
+    if (!url) return alert('이동 링크는 필수입니다.');
+
+    const { error } = await db
+      .from('events')
+      .update({ referral_code: code, target_url: url, status: 'published' })
+      .eq('id', id);
+
+    if (error) alert('승인 오류: ' + error.message);
+    else { alert('게시 완료! 사용자 화면에 즉시 반영됩니다.'); loadPendingEvents(); }
+  }
+
+  async function deleteEvent(id) {
+    if (!confirm('정말 삭제하시겠습니까?')) return;
+    await db.from('events').delete().eq('id', id);
+    loadPendingEvents();
+  }
+
+  async function createDirectEvent() {
+    const payload = {
+      category: document.getElementById('newCat').value,
+      title: document.getElementById('newTitle').value.trim(),
+      reward: document.getElementById('newReward').value.trim(),
+      summary: document.getElementById('newSummary').value.trim(),
+      period: document.getElementById('newPeriod').value.trim(),
+      referral_code: document.getElementById('newCode').value.trim(),
+      target_url: document.getElementById('newUrl').value.trim(),
+      status: 'published'
+    };
+    if (!payload.title || !payload.target_url) return alert('제목과 링크를 입력하세요.');
+
+    const { error } = await db.from('events').insert([payload]);
+    if (error) alert('등록 실패: ' + error.message);
+    else { alert('즉시 게시되었습니다!'); location.reload(); }
+  }
+
+  checkSession();
+</script>
+</body>
+</html>
