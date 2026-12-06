@@ -59,11 +59,13 @@
   let selectedCat = '전체';
 
   async function fetchEvents() {
-    const { data, error } = await db
-      .from('events')
-      .select('*')
-      .eq('status', 'published')
-      .order('created_at', { ascending: false });
+    // 수정 코드 예시 (active와 published 모두 가져오기)
+     const { data, error } = await supabase
+    .from('events')
+    .select('*')
+    .in('status', ['active', 'published'])
+    .order('created_at', { ascending: false });
+
 
     if (error) {
       document.getElementById('feed').innerHTML = `<div class="empty">데이터 로딩 실패: ${error.message}</div>`;
