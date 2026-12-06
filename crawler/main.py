@@ -10,9 +10,9 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 # Supabase 클라이언트 초기화
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
-# Gemini AI 초기화 (안정적인 모델명 사용)
+# Gemini AI 초기화 (가장 안정적인 gemini-pro 모델 사용)
 genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel('gemini-1.5-flash-latest')
+model = genai.GenerativeModel('gemini-pro')
 
 def clean_and_summarize(title: str, content: str):
     prompt = f"""
