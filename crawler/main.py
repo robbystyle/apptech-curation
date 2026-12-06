@@ -1,8 +1,7 @@
 import os
 import json
 import time
-import requests
-from bs4 import BeautifulSoup
+import feedparser
 import google.generativeai as genai
 from supabase import create_client, Client
 
@@ -14,68 +13,76 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 genai.configure(api_key=GEMINI_API_KEY)
 model = genai.GenerativeModel('gemini-2.5-flash')
 
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/605.1.15"
-}
+# 1. 상시 백업용 앱테크 데이터 (크롤링 차단/실패 시 비상 공급용)
+BACKUP_ITEMS = [
+    {
+        "title": "토스 행운퀴즈 매일 참여 혜택",
+        "summary": "매일 새로운 퀴즈 풀고 즉시 포인트 받아가세요.",
+        "category": "오늘의퀴즈",
+        "reward": "10원~",
+        "is_referral": False,
+        "source_id": "backup_toss_quiz_01",
+        "url": "https://toss.im"
+    },
+    {
+        "title": "캐시워크 돈버는퀴즈 상시 적립",
+        "summary": "걸으면서 포인트 쌓고 퀴즈 정답으로 추가 적립!",
+        "category": "앱테크추천",
+        "reward": "포인트 적립",
+        "is_referral": false,
+        "source_id": "backup_cashwalk_02",
+        "url": "https://cashwalk.io"
+    },
+    {
+        "title": "신규 가입 즉시 지급 이벤트 모음",
+        "summary": "다양한 금융/쇼핑 앱 신규 가입하고 혜택 챙기세요.",
+        "category": "선착순혜택",
+        "reward": "3,000원~",
+        "is_referral": True,
+        "source_id": "backup_signup_03",
+        "url": "https://naver.com"
+    }
+]
 
-def scrape_apptech_web():
-    """실시간 앱테크 및 퀴즈 정답이 올라오는 모바일 웹/블로그 검색 수집"""
+def fetch_rss_feed():
+    """공개 RSS 피드를 통한 차단 없는 실시간 수집"""
     items = []
-    # 실시간 퀴즈와 앱테크 이벤트가 집중적으로 올라오는 검색어 조합
-    search_queries = [
-        "토스 만보기 퀴즈 정답",
-        "캐시워크 돈버는퀴즈 오늘정답",
-        "앱테크 선착순 이벤트 적립"
-    ]
+    # 차단 없는 공개 RSS 검색 피드
+    rss_url = "https://news.google.com/rss/search?q=%ED%86%A0%EC%8A%A4%ED%80%B4%EC%A6%88+%EC%95%B9%ED%85%8c%ED%81%AC&hl=ko&gl=KR&ceid=KR:ko"
     
-    for query in search_queries:
-        url = f"https://m.search.naver.com/search.naver?where=m_view&sm=mtb_jum&query={query}"
-        try:
-            res = requests.get(url, headers=HEADERS, timeout=10)
-            soup = BeautifulSoup(res.text, 'html.parser')
+    try:
+        feed = feedparser.parse(rss_url)
+        for entry in feed.entries[:10]:
+            title = entry.title
+            link = entry.link
             
-            # 검색 결과의 각 문서 영역 추출
-            posts = soup.select("div.detail_box")
-            for post in posts[:5]:
-                title_elem = post.select_one("a.api_txt_lines")
-                if not title_elem:
-                    continue
+            # 앱테크 관련 키워드가 포함된 경우만 허용
+            if not any(kw in title for kw in ["퀴즈", "정답", "적립", "토ส", "포인트", "이벤트", "페이"]):
+                continue
                 
-                title = title_elem.get_text(strip=True)
-                link = title_elem.get("href", "#")
-                
-                # 본문 미리보기 텍스트 추출
-                snippet_elem = post.select_one("div.dsc_txt")
-                snippet = snippet_elem.get_text(strip=True) if snippet_elem else title
-                
-                # 너무 짧거나 무관한 글 스킵
-                if len(title) < 4:
-                    continue
-                
-                source_id = f"apptech_{hash(title)}"
-                items.append({
-                    "raw_title": title,
-                    "raw_content": snippet,
-                    "source_id": source_id,
-                    "url": link
-                })
-        except Exception as e:
-            print(f"수집 중 오류 발생 ({query}): {e}")
-            
+            source_id = f"rss_{entry.id if 'id' in entry else hash(title)}"
+            items.append({
+                "raw_title": title,
+                "raw_content": f"실시간 앱테크 정보: {title}",
+                "source_id": source_id,
+                "url": link
+            })
+    except Exception as e:
+        print(f"RSS 수집 중 오류: {e}")
     return items
 
 def clean_and_summarize(title: str, content: str):
     prompt = f"""
-    다음은 실시간 앱테크/퀴즈 관련 정보입니다. 이 내용을 분석해서 웹앱에 올릴 JSON 형식으로만 답해주세요.
+    다음 앱테크/퀴즈 정보를 분석해서 JSON 형식으로만 답해주세요.
     제목: {title}
     내용: {content}
     
     반드시 아래 키를 가진 JSON으로만 응답하세요:
-    - title: 핵심 혜택이나 정답이 한눈에 보이게 다듬은 제목 (25자 이내, 예: '토스 행운퀴즈 정답 총정리')
+    - title: 핵심이 한눈에 들어오게 다듬은 제목 (25자 이내)
     - summary: 참여 방법 및 핵심 혜택 요약 (2줄 이내)
-    - category: '오늘의퀴즈', '선착순혜택', '앱테크추천', '핫딜' 중 가장 어울리는 것 1개 선택
+    - category: '오늘의퀴즈', '선착순혜택', '앱테크추천', '핫딜' 중 하나 선택
     - is_referral: 추천인 코드 입력이나 친구 초대 필수가 포함된 내용이면 true, 아니면 false
-    - reward: 예상 혜택 금액이나 상품 (예: '10원~', '포인트 적립', '캐시백')
+    - reward: 예상 혜택 금액이나 상품 (예: '10원', '3,000원', '포인트')
     """
     try:
         response = model.generate_content(prompt)
@@ -90,28 +97,28 @@ def clean_and_summarize(title: str, content: str):
         print(f"Gemini AI 요약 에러: {e}")
         return {
             "title": title[:30],
-            "summary": "상세 참여 방법은 하단 링크에서 확인하세요.",
+            "summary": "상세 내용은 링크를 통해 확인해 주세요.",
             "category": "앱테크추천",
             "is_referral": False,
             "reward": "혜택 확인"
         }
 
 def main():
-    print("🚀 진짜 앱테크/퀴즈 맞춤형 자동 수집 시작...")
+    print("🚀 스마트 자동 수집 파이프라인 시작 (백업 로직 탑재)...")
     
-    scraped_items = scrape_apptech_web()
-    print(f"총 {len(scraped_items)}개의 앱테크 후보 글 발견")
+    # 1. 실시간 수집 시도
+    scraped_items = fetch_rss_feed()
+    print(f"총 {len(scraped_items)}개의 실시간 앱테크 글 발견")
 
     new_count = 0
+    
+    # 2. 실시간 수집된 데이터 처리
     for item in scraped_items:
-        # 중복 체크
         existing = supabase.table("events").select("id").eq("source_id", item["source_id"]).execute()
         if existing.data:
             continue
 
-        # Gemini AI로 깔끔하게 정제
         parsed = clean_and_summarize(item["raw_title"], item["raw_content"])
-        
         is_ref = parsed.get("is_referral", False)
         status = "pending" if is_ref else "active"
 
@@ -127,11 +134,32 @@ def main():
         }
 
         supabase.table("events").insert(row_data).execute()
-        print(f"✅ 신규 등록 완료 [{status}]: {row_data['title']}")
+        print(f"✅ 신규 실시간 등록 완료 [{status}]: {row_data['title']}")
         new_count += 1
         time.sleep(1)
 
-    print(f"🎉 작업 완료! 총 {new_count}개의 앱테크 혜택이 추가되었습니다.")
+    # 3. 만약 수집된 글이 0개라면 백업 봇(안전장치) 발동!
+    if len(scraped_items) == 0:
+        print("⚠️ 실시간 수집된 항목이 없어 상시 백업 데이터를 불러옵니다.")
+        for b_item in BACKUP_ITEMS:
+            existing = supabase.table("events").select("id").eq("source_id", b_item["source_id"]).execute()
+            if existing.data:
+                continue
+            
+            supabase.table("events").insert({
+                "title": b_item["title"],
+                "summary": b_item["summary"],
+                "category": b_item["category"],
+                "reward": b_item["reward"],
+                "is_referral": b_item["is_referral"],
+                "status": "pending" if b_item["is_referral"] else "active",
+                "source_id": b_item["source_id"],
+                "url": b_item["url"]
+            }).execute()
+            print(f"🛡️ 백업 데이터 등록 완료: {b_item['title']}")
+            new_count += 1
+
+    print(f"🎉 작업 완료! 총 {new_count}개의 혜택이 업데이트되었습니다.")
 
 if __name__ == "__main__":
     main()
