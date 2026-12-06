@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>체리줍줍 - 실시간 앱테크·퀴즈·혜택 모음</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --primary: #ff4757; --bg: #f5f6fa; --card: #ffffff; --text: #2f3542; --sub: #747d8c; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; }
+  body { background: var(--bg); color: var(--text); max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: 40px; }
+  header { background: var(--card); padding: 16px 20px; position: sticky; top: 0; z-index: 20; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 20px; font-weight: 800; color: var(--primary); letter-spacing: -0.5px; }
+  .live-badge { font-size: 11px; background: #ffeaa7; color: #d63031; padding: 4px 8px; border-radius: 12px; font-weight: 700; }
+  .tabs { display: flex; gap: 8px; padding: 12px 16px; background: var(--card); overflow-x: auto; border-bottom: 1px solid #eee; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; background: #f1f2f6; color: var(--sub); border: none; white-space: nowrap; cursor: pointer; }
+  .tab.active { background: var(--primary); color: #fff; }
+  .feed { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--card); border-radius: 16px; padding: 18px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+  .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .cat { font-size: 11px; font-weight: 700; color: var(--primary); background: #fff0f1; padding: 4px 8px; border-radius: 6px; }
+  .period { font-size: 11px; color: var(--sub); }
+  .title { font-size: 16px; font-weight: 700; line-height: 1.4; margin-bottom: 6px; }
+  .reward { font-size: 15px; font-weight: 800; color: #1e90ff; margin-bottom: 8px; }
+  .summary { font-size: 13px; color: #57606f; line-height: 1.5; background: #f8f9fa; padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; white-space: pre-line; }
+  .btn-group { display: flex; gap: 8px; }
+  .btn { flex: 1; padding: 12px; border-radius: 10px; font-size: 14px; font-weight: 700; text-align: center; text-decoration: none; border: none; cursor: pointer; }
+  .btn-copy { background: #f1f2f6; color: var(--text); }
+  .btn-link { background: var(--primary); color: #fff; }
+  .empty { text-align: center; color: var(--sub); padding: 50px 20px; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🍒 체리줍줍</h1>
+  <span class="live-badge">● 실시간 업데이트</span>
+</header>
+
+<div class="tabs" id="categoryTabs">
+  <button class="tab active" data-cat="전체">전체</button>
+  <button class="tab" data-cat="오늘의퀴즈">오늘의퀴즈</button>
+  <button class="tab" data-cat="선착순혜택">선착순혜택</button>
+  <button class="tab" data-cat="앱테크추천">앱테크추천</button>
+  <button class="tab" data-cat="핫딜">핫딜</button>
+</div>
+
+<main class="feed" id="feed">
+  <div class="empty">실시간 혜택을 불러오는 중입니다...</div>
+</main>
+
+<script>
+  const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  let eventsData = [];
+  let selectedCat = '전체';
+
+  async function fetchEvents() {
+    const { data, error } = await db
+      .from('events')
+      .select('*')
+      .eq('status', 'published')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      document.getElementById('feed').innerHTML = `<div class="empty">데이터 로딩 실패: ${error.message}</div>`;
+      return;
+    }
+    eventsData = data || [];
+    renderFeed();
+  }
+
+  function renderFeed() {
+    const feed = document.getElementById('feed');
+    const filtered = selectedCat === '전체'
+      ? eventsData
+      : eventsData.filter(item => item.category === selectedCat);
+
+    if (filtered.length === 0) {
+      feed.innerHTML = `<div class="empty">현재 등록된 이벤트가 없습니다.</div>`;
+      return;
+    }
+
+    feed.innerHTML = filtered.map(item => `
+      <article class="card">
+        <div class="card-top">
+          <span class="cat">${item.category}</span>
+          <span class="period">${item.period || '상시 진행'}</span>
+        </div>
+        <h2 class="title">${item.title}</h2>
+        <div class="reward">${item.reward || ''}</div>
+        ${item.summary ? `<div class="summary">${item.summary}</div>` : ''}
+        <div class="btn-group">
+          ${item.referral_code ? `<button class="btn btn-copy" onclick="copyCode('${item.referral_code}')">코드 복사: ${item.referral_code}</button>` : ''}
+          <a class="btn btn-link" href="${item.target_url}" target="_blank" rel="noopener">혜택 받으러 가기</a>
+        </div>
+      </article>
+    `).join('');
+  }
+
+  function copyCode(code) {
+    navigator.clipboard.writeText(code);
+    alert(`추천인 코드 [${code}]가 복사되었습니다!`);
+  }
+
+  document.getElementById('categoryTabs').addEventListener('click', (e) => {
+    if (!e.target.classList.contains('tab')) return;
+    document.querySelectorAll('.tab').forEach(btn => btn.classList.remove('active'));
+    e.target.classList.add('active');
+    selectedCat = e.target.dataset.cat;
+    renderFeed();
+  });
+
+  fetchEvents();
+</script>
+</body>
+</html>
