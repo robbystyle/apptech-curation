@@ -14,7 +14,7 @@ NCP_CLIENT_SECRET = os.environ.get("NCP_CLIENT_SECRET")
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel('gemini-2.5-flash')
+model = genai.GenerativeModel('gemini-1.5-flash')
 
 def cleanup_old_events():
     """24시간이 지난 오래된 퀴즈/이벤트 자동 삭제"""
