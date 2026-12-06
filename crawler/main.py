@@ -4,7 +4,6 @@ import time
 import requests
 from datetime import datetime, timedelta, timezone
 from google import genai
-from google.genai import types
 from supabase import create_client, Client
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL")
@@ -14,12 +13,9 @@ NCP_CLIENT_ID = os.environ.get("NCP_CLIENT_ID")
 NCP_CLIENT_SECRET = os.environ.get("NCP_CLIENT_SECRET")
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
-
-# 최신 google-genai 클라이언트 초기화
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 def cleanup_old_events():
-    """24시간 지난 오래된 게시물 정리"""
     try:
         cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
         supabase.table("events").delete().lt("created_at", cutoff).execute()
@@ -79,7 +75,6 @@ def clean_and_summarize(title: str, content: str):
     - reward: 예상 혜택 (예: '랜덤 포인트')
     """
     try:
-        # 최신 gemini-2.5-flash 모델 및 최신 호출 방식 적용
         response = client.models.generate_content(
             model='gemini-2.5-flash',
             contents=prompt,
