@@ -1,0 +1,28 @@
+name: Auto Apptech Crawler
+
+on:
+  schedule:
+    - cron: '0 * * * *' # 매시간 정각마다 자동 실행
+  workflow_dispatch: # 관리자 페이지나 GitHub에서 수동으로 즉시 실행 버튼도 누를 수 있음
+
+jobs:
+  run-crawler:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: |
+          pip install requests supabase
+
+      - name: Run Crawler Script
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python crawler/main.py
