@@ -107,7 +107,7 @@
         <h3 style="font-size:15px; margin-bottom:6px;">${item.title}</h3>
         <p style="font-size:13px; color:#57606f; margin-bottom:10px;">${item.summary || ''}</p>
         <input type="text" id="code-${item.id}" placeholder="내 추천인 코드 입력 (예: CHERRY77)" value="${item.referral_code || ''}">
-        <input type="url" id="url-${item.id}" placeholder="내 초대 링크로 수정" value="${item.target_url}">
+        <input type="url" id="url-${item.id}" placeholder="내 초대 링크로 수정" value="${item.url}">
         <div class="row">
           <button class="btn btn-primary" onclick="approveEvent(${item.id})">✅ 승인 및 즉시 게시</button>
           <button class="btn btn-del" onclick="deleteEvent(${item.id})">삭제</button>
@@ -123,7 +123,7 @@
 
     const { error } = await db
       .from('events')
-      .update({ referral_code: code, target_url: url, status: 'published' })
+      .update({ referral_code: code, url: url, status: 'published' })
       .eq('id', id);
 
     if (error) alert('승인 오류: ' + error.message);
@@ -144,10 +144,10 @@
       summary: document.getElementById('newSummary').value.trim(),
       period: document.getElementById('newPeriod').value.trim(),
       referral_code: document.getElementById('newCode').value.trim(),
-      target_url: document.getElementById('newUrl').value.trim(),
+      url: document.getElementById('newUrl').value.trim(),
       status: 'published'
     };
-    if (!payload.title || !payload.target_url) return alert('제목과 링크를 입력하세요.');
+    if (!payload.title || !payload.url) return alert('제목과 링크를 입력하세요.');
 
     const { error } = await db.from('events').insert([payload]);
     if (error) alert('등록 실패: ' + error.message);
