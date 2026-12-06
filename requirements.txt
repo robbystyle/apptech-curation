@@ -2,3 +2,4 @@ google-generativeai
 supabase
 beautifulsoup4
 requests
+feedparser
