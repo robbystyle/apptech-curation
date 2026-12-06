@@ -1,4 +1,4 @@
-google-generativeai
+google-genai
 supabase
 beautifulsoup4
 requests
