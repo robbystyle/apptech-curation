@@ -8,8 +8,10 @@ from supabase import create_client, Client
 SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-NAVER_CLIENT_ID = os.environ.get("NAVER_CLIENT_ID")
-NAVER_CLIENT_SECRET = os.environ.get("NAVER_CLIENT_SECRET")
+
+# 네이버 클라우드 플랫폼(NCP) API HUB 전용 시크릿 변수명 매핑
+NCP_CLIENT_ID = os.environ.get("NCP_CLIENT_ID")
+NCP_CLIENT_SECRET = os.environ.get("NCP_CLIENT_SECRET")
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 genai.configure(api_key=GEMINI_API_KEY)
@@ -22,8 +24,8 @@ def fetch_naver_api_hub():
     
     # 네이버 클라우드 API HUB 인증 헤더 (NCP 기준)
     headers = {
-        "X-Ncp-Apigw-Api-Key-Id": NAVER_CLIENT_ID,
-        "X-Ncp-Apigw-Api-Key": NAVER_CLIENT_SECRET
+        "X-Ncp-Apigw-Api-Key-Id": NCP_CLIENT_ID,
+        "X-Ncp-Apigw-Api-Key": NCP_CLIENT_SECRET
     }
     
     for query in queries:
@@ -46,6 +48,7 @@ def fetch_naver_api_hub():
                     })
             else:
                 print(f"네이버 API HUB 호출 에러 ({query}): status code {res.status_code}")
+                print(res.text) # 에러 상세 내용 출력
         except Exception as e:
             print(f"수집 중 오류 발생: {e}")
             
