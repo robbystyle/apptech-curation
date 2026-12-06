@@ -13,7 +13,7 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 genai.configure(api_key=GEMINI_API_KEY)
 model = genai.GenerativeModel('gemini-2.5-flash')
 
-# 1. 상시 백업용 앱테크 데이터 (파이썬 맞춤형: false -> False)
+# 1. 상시 백업용 앱테크 데이터 (비상 공급용)
 BACKUP_ITEMS = [
     {
         "title": "토스 행운퀴즈 매일 참여 혜택",
@@ -45,7 +45,6 @@ BACKUP_ITEMS = [
 ]
 
 def fetch_rss_feed():
-    """공개 RSS 피드를 통한 차단 없는 실시간 수집"""
     items = []
     rss_url = "https://news.google.com/rss/search?q=%ED%86%A0%EC%8A%A4%ED%80%B4%EC%A6%88+%EC%95%B9%ED%85%8c%ED%81%AC&hl=ko&gl=KR&ceid=KR:ko"
     
@@ -140,4 +139,20 @@ def main():
             if existing.data:
                 continue
             
-            supabase.
+            supabase.table("events").insert({
+                "title": b_item["title"],
+                "summary": b_item["summary"],
+                "category": b_item["category"],
+                "reward": b_item["reward"],
+                "is_referral": b_item["is_referral"],
+                "status": "pending" if b_item["is_referral"] else "active",
+                "source_id": b_item["source_id"],
+                "url": b_item["url"]
+            }).execute()
+            print(f"🛡️ 백업 데이터 등록 완료: {b_item['title']}")
+            new_count += 1
+
+    print(f"🎉 작업 완료! 총 {new_count}개의 혜택이 업데이트되었습니다.")
+
+if __name__ == "__main__":
+    main()
