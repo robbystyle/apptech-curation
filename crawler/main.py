@@ -24,10 +24,26 @@ def cleanup_old_events():
     except Exception as e:
         print(f"정리 오류: {e}")
 
+def get_official_app_url(title: str) -> str:
+    """글 제목에 포함된 앱 이름을 인식해 공식 앱/사이트로 연결"""
+    if "토스" in title:
+        return "https://toss.im"
+    elif "캐시워크" in title:
+        return "https://www.cashwalk.com"
+    elif "신한" in title or "쏠퀴즈" in title:
+        return "https://www.shinhan.com"
+    elif "카카오뱅크" in title or "카뱅" in title:
+        return "https://www.kakaobank.com"
+    elif "KB" in title or "국민" in title or "스타퀴즈" in title:
+        return "https://www.kbstar.com"
+    elif "비트버니" in title:
+        return "https://bitbunny.io"
+    return "https://m.naver.com"
+
 def fetch_naver_api_hub():
     items = []
-    # 확실하게 정답이 올라오는 퀴즈 위주로 검색
-    queries = ["토스 행운퀴즈 정답", "캐시워크 돈버는퀴즈 정답", "신한 쏠퀴즈 정답"]
+    # 확실한 앱테크 퀴즈 위주로 검색
+    queries = ["토스 행운퀴즈 정답", "캐시워크 돈버는퀴즈 정답", "신한 쏠퀴즈 정답", "비트버니 오늘의 퀴즈 정답"]
     
     headers = {
         "X-Ncp-Apigw-Api-Key-Id": NCP_CLIENT_ID,
@@ -46,8 +62,7 @@ def fetch_naver_api_hub():
                     items.append({
                         "raw_title": title,
                         "raw_content": description,
-                        "source_id": f"naver_hub_{hash(link)}",
-                        "url": link # 원본 블로그 링크 보존
+                        "source_id": f"naver_hub_{hash(link)}"
                     })
         except Exception as e:
             print(f"수집 중 오류 발생: {e}")
@@ -56,14 +71,14 @@ def fetch_naver_api_hub():
 
 def clean_and_summarize(title: str, content: str):
     prompt = f"""
-    다음 블로그 검색 결과 내용을 분석해 실제 퀴즈 정답이나 참여 혜택이 담긴 알짜 정보인지 판별하고 JSON으로만 응답하세요.
+    다음 블로그 검색 결과 내용을 분석해 '순수 앱테크 퀴즈 정답'인지 엄격하게 판별하고 JSON으로만 응답하세요.
     제목: {title}
     요약내용: {content}
     
     규칙:
-    - is_valid: 실제 퀴즈 정답이나 포인트 이벤트 내용이 포함되어 있으면 true. 무관한 글이면 false.
-    - title: 핵심이 한눈에 들어오는 제목 (예: "토스 행운퀴즈 실시간 정답", 25자 이내)
-    - summary: ⚠️가장 중요: 요약내용에 있는 퀴즈 정답이나 핵심 힌트를 2줄 이내로 명확하게 작성하세요. (예: "정답은 OOO입니다. 링크를 눌러 정답을 확인하세요!")
+    - is_valid: 정부 지원금 뉴스, 단순 경제 정책, 주식 시황, 낚시성 제목 글은 무조건 false. 오직 토스/캐시워크/신한쏠 등 앱 퀴즈의 '실제 정답'이나 '참여 힌트'가 포함된 확실한 퀴즈 글만 true.
+    - title: 앱 이름과 퀴즈명 (예: "토스 행운퀴즈 실시간 정답", 25자 이내)
+    - summary: 요약내용에 있는 퀴즈 정답을 최우선으로 적고 참여 방법을 2줄 이내로 요약 (예: "정답: OOO / 앱에 접속해 정답을 입력하세요!")
     - category: '오늘의퀴즈'
     - reward: 예상 혜택 (예: '랜덤 포인트', '캐시')
     """
@@ -97,10 +112,12 @@ def main():
 
         parsed = clean_and_summarize(item["raw_title"], item["raw_content"])
         
+        # 👈 핵심: 정부 지원금 뉴스나 낚시글은 여기서 완전히 차단됨
         if not parsed.get("is_valid", False):
             continue
 
         clean_title = parsed.get("title", item["raw_title"])
+        official_url = get_official_app_url(clean_title)
 
         row_data = {
             "title": clean_title,
@@ -110,15 +127,15 @@ def main():
             "is_referral": False,
             "status": "active",
             "source_id": item["source_id"],
-            "url": item["url"]  # 👈 사용자가 누르면 정답이 있는 원본 블로그로 정확히 이동
+            "url": official_url 
         }
 
         supabase.table("events").insert(row_data).execute()
-        print(f"✅ 신규 등록: {clean_title}")
+        print(f"✅ 알짜 퀴즈 등록: {clean_title} -> {official_url}")
         new_count += 1
         time.sleep(1)
 
-    print(f"🎉 완료! {new_count}개의 퀴즈가 알기 쉽게 정리되어 반영되었습니다.")
+    print(f"🎉 완료! {new_count}개의 순수 퀴즈 혜택이 반영되었습니다.")
 
 if __name__ == "__main__":
     main()
