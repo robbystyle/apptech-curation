@@ -97,10 +97,13 @@
         <h2 class="title">${item.title}</h2>
         <div class="reward">${item.reward || ''}</div>
         ${item.summary ? `<div class="summary">${item.summary}</div>` : ''}
-        <div class="btn-group">
-          ${item.referral_code ? `<button class="btn btn-copy" onclick="copyCode('${item.referral_code}')">코드 복사: ${item.referral_code}</button>` : ''}
-          <a class="btn btn-link" href="${item.url || item.target_url || '#'}" target="_blank" rel="noopener">혜택 받으러 가기</a>
+                <div class="btn-group">
+          <a class="btn btn-link" href="${item.url || item.target_url || '#'}" target="_blank" rel="noopener" 
+             onclick="${item.referral_code ? `navigator.clipboard.writeText('${item.referral_code}'); alert('추천인 코드 [${item.referral_code}]가 복사되었습니다! 가입 시 붙여넣기 하세요.');` : ''}">
+             ${item.referral_code ? `혜택 받으러 가기 (코드: ${item.referral_code} 복사)` : '혜택 받으러 가기'}
+          </a>
         </div>
+
       </article>
     `).join('');
   }
