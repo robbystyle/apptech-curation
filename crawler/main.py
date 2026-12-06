@@ -2,13 +2,13 @@ import os
 import json
 import time
 import requests
+from datetime import datetime, timedelta, timezone
 import google.generativeai as genai
 from supabase import create_client, Client
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-
 NCP_CLIENT_ID = os.environ.get("NCP_CLIENT_ID")
 NCP_CLIENT_SECRET = os.environ.get("NCP_CLIENT_SECRET")
 
@@ -16,11 +16,32 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 genai.configure(api_key=GEMINI_API_KEY)
 model = genai.GenerativeModel('gemini-2.5-flash')
 
+def cleanup_old_events():
+    """24시간이 지난 오래된 퀴즈/이벤트 자동 삭제"""
+    try:
+        cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+        supabase.table("events").delete().lt("created_at", cutoff).execute()
+        print("🧹 24시간 지난 오래된 게시물 정리 완료")
+    except Exception as e:
+        print(f"오래된 글 정리 중 오류(created_at 컬럼 확인 필요): {e}")
+
+def get_official_url(title: str, fallback_url: str) -> str:
+    """블로그 링크 대신 공식 앱/페이지로 연결"""
+    if "토스" in title:
+        return "https://toss.im"
+    elif "캐시워크" in title:
+        return "https://www.cashwalk.com"
+    elif "비트버니" in title:
+        return "https://bitbunny.io"
+    elif "신한" in title or "쏠퀴즈" in title:
+        return "https://www.shinhan.com"
+    elif "카카오" in title:
+        return "https://www.kakaocorp.com"
+    return fallback_url
+
 def fetch_naver_api_hub():
-    """네이버 클라우드 플랫폼 API HUB를 통한 실시간 앱테크/퀴즈 수집"""
     items = []
-    # 퀴즈 위주로 검색되도록 키워드 세분화
-    queries = ["토스 행운퀴즈 정답", "캐시워크 돈버는퀴즈 정답", "앱테크 선착순 이벤트"]
+    queries = ["토스 행운퀴즈 정답", "캐시워크 돈버는퀴즈 정답", "비트버니 오늘의 퀴즈"]
     
     headers = {
         "X-Ncp-Apigw-Api-Key-Id": NCP_CLIENT_ID,
@@ -32,21 +53,16 @@ def fetch_naver_api_hub():
         try:
             res = requests.get(url, headers=headers, timeout=10)
             if res.status_code == 200:
-                data = res.json()
-                for post in data.get("items", []):
+                for post in res.json().get("items", []):
                     title = post["title"].replace("<b>", "").replace("</b>", "").replace("&quot;", "\"")
                     description = post["description"].replace("<b>", "").replace("</b>", "").replace("&quot;", "\"")
                     link = post["link"]
-                    
-                    source_id = f"naver_hub_{hash(link)}"
                     items.append({
                         "raw_title": title,
                         "raw_content": description,
-                        "source_id": source_id,
+                        "source_id": f"naver_hub_{hash(link)}",
                         "url": link
                     })
-            else:
-                print(f"네이버 API HUB 호출 에러 ({query}): status code {res.status_code}")
         except Exception as e:
             print(f"수집 중 오류 발생: {e}")
             
@@ -54,16 +70,16 @@ def fetch_naver_api_hub():
 
 def clean_and_summarize(title: str, content: str):
     prompt = f"""
-    다음 앱테크/퀴즈 블로그 글을 분석해서 사용자에게 유용한 정보로 정돈된 JSON으로만 답해주세요.
+    다음 글을 분석해 실제 사용자가 참여할 수 있는 '앱테크 퀴즈 정답'이나 '선착순 이벤트'인지 판별하고 JSON으로 응답하세요.
     제목: {title}
     내용: {content}
     
-    반드시 아래 규칙을 지켜서 JSON으로만 응답하세요:
-    - title: 핵심이 한눈에 들어오는 제목 (예: "토스 행운퀴즈 정답 모음", 25자 이내)
-    - summary: 퀴즈 정답이나 참여 방법을 2줄 이내로 핵심만 요약 (예: "정답은 [OOO] 입니다. 링크를 눌러 참여하세요!")
-    - category: 반드시 '오늘의퀴즈', '선착순혜택', '앱테크추천', '핫딜' 중 가장 알맞은 하나만 선택
-    - is_referral: 본인 추천인 코드 홍보 목적이 주인 글이면 true, 유용한 정보/정답 공유면 false
-    - reward: 예상 혜택 금액이나 상품 (예: '캐시', '포인트', '10원~100원')
+    규칙:
+    - is_valid: 실제 앱테크 퀴즈 정답이나 포인트/혜택 이벤트면 true. 일반 뉴스 기사, 주식/코인 시황, 단순 추천인 코드 홍보글이면 반드시 false.
+    - title: 핵심 제목 (예: "토스 행운퀴즈 실시간 정답", 25자 이내)
+    - summary: 글 내용에 나온 퀴즈 정답과 참여 방법을 2줄 이내로 명확히 작성 (정답이 본문에 없으면 "앱에 접속해 퀴즈에 참여하고 포인트를 받으세요.")
+    - category: '오늘의퀴즈', '선착순혜택', '앱테크추천', '핫딜' 중 하나 선택
+    - reward: 예상 혜택 (예: '랜덤 포인트', '최대 10,000캐시')
     """
     try:
         response = model.generate_content(prompt)
@@ -76,21 +92,15 @@ def clean_and_summarize(title: str, content: str):
         return json.loads(text)
     except Exception as e:
         print(f"Gemini AI 요약 에러: {e}")
-        return {
-            "title": title[:30],
-            "summary": "상세 내용은 링크를 통해 확인해 주세요.",
-            "category": "오늘의퀴즈",
-            "is_referral": False,
-            "reward": "혜택 확인"
-        }
+        return {"is_valid": False}
 
 def main():
-    print("🚀 네이버 API HUB 기반 실시간 자동 수집 시작...")
+    print("🚀 실시간 앱테크 수집 및 정리 시작...")
+    cleanup_old_events()
     
     scraped_items = fetch_naver_api_hub()
-    print(f"총 {len(scraped_items)}개의 검색 결과 수집 완료")
-
     new_count = 0
+
     for item in scraped_items:
         existing = supabase.table("events").select("id").eq("source_id", item["source_id"]).execute()
         if existing.data:
@@ -98,29 +108,30 @@ def main():
 
         parsed = clean_and_summarize(item["raw_title"], item["raw_content"])
         
-        # 순수 홍보성(추천인 도배) 글은 등록 제외
-        if parsed.get("is_referral", False):
+        # 일반 뉴스, 광고, AI 파싱 실패 글은 과감히 버림
+        if not parsed.get("is_valid", False):
             continue
 
-        status = "active"
+        clean_title = parsed.get("title", item["raw_title"])
+        final_url = get_official_url(clean_title, item["url"])
 
         row_data = {
-            "title": parsed.get("title", item["raw_title"]),
+            "title": clean_title,
             "summary": parsed.get("summary", ""),
             "category": parsed.get("category", "오늘의퀴즈"),
-            "reward": parsed.get("reward", "무료 혜택"),
+            "reward": parsed.get("reward", "포인트 지급"),
             "is_referral": False,
-            "status": status,
+            "status": "active",
             "source_id": item["source_id"],
-            "url": item["url"]
+            "url": final_url
         }
 
         supabase.table("events").insert(row_data).execute()
-        print(f"✅ 신규 등록 완료 [{row_data['category']}]: {row_data['title']}")
+        print(f"✅ 신규 등록 [{row_data['category']}]: {clean_title}")
         new_count += 1
         time.sleep(1)
 
-    print(f"🎉 작업 완료! 총 {new_count}개의 새로운 혜택이 업데이트되었습니다.")
+    print(f"🎉 완료! {new_count}개의 알짜 혜택이 반영되었습니다.")
 
 if __name__ == "__main__":
     main()
