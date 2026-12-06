@@ -2,8 +2,8 @@ name: Auto Apptech Crawler
 
 on:
   schedule:
-    - cron: '0 * * * *' # 매시간 정각마다 자동 실행
-  workflow_dispatch: # 관리자 페이지나 GitHub에서 수동으로 즉시 실행 버튼도 누를 수 있음
+    - cron: '0 * * * *' # 매시간 정각 실행
+  workflow_dispatch: # 수동 실행 허용
 
 jobs:
   run-crawler:
@@ -19,10 +19,13 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install requests supabase
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
       - name: Run Crawler Script
         env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python crawler/main.py
