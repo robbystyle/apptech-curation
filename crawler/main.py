@@ -34,19 +34,19 @@ def parse_with_gemini(title, description, link):
 
     카테고리는 반드시 다음 4가지 중 하나로만 분류해주세요:
     1. "100%즉시지급" (신규가입, 출석체크, 간단 참여 등 무조건 100% 돈이나 포인트를 주는 것)
-    2. "퀴즈·미션정답" (캐시워크 돈버는퀴즈, 토스 행운퀴즈 등 반드시 정답을 맞혀야 하는 퀴즈류. 퀴즈가 아닐 경우 이 카테고리로 선정하지 마세요.)
+    2. "퀴즈·미션정답" (캐시워크 돈버는퀴즈 등 반드시 정답을 맞혀야 하는 퀴즈류. 퀴즈가 아닐 경우 이 카테고리로 선정하지 마세요.)
     3. "추첨이벤트" (응모 후 추첨을 통해 당첨자만 지급하는 경품/이벤트)
     4. "특가핫딜" (쿠팡 파트너스 및 특가 할인 쇼핑 정보)
 
     규칙:
-    - 퀴즈·미션정답 카테고리의 경우, 요약(summary)에 **[정답]**과 **[참여 경로/방법]**을 반드시 핵심만 요약해 주세요.
+    - 퀴즈·미션정답 카테고리의 경우, 요약(summary)에 [정답]과 [참여 경로/방법]을 반드시 핵심만 요약해 주세요.
     - 유효하지 않거나 광고 스팸인 경우 category를 'skip'으로 지정하세요.
 
     JSON 형식으로 응답해주세요:
     {{
       "category": "100%즉시지급 또는 퀴즈·미션정답 또는 추첨이벤트 또는 특가핫딜 또는 skip",
       "title": "깔끔하게 다듬은 제목",
-      "reward": "강조 혜택 (예: 1,000P 즉시 지급 / 퀴즈 정답 공유)",
+      "reward": "강조 혜택",
       "summary": "참여 방법 요약 (퀴즈인 경우 [정답]과 [참여 경로] 포함)",
       "url": "{link}"
     }}
@@ -98,5 +98,8 @@ def run_crawler():
 
 def cleanup_expired_events():
     today = datetime.now().strftime("%Y-%m-%d")
-    # 괄호 오류가 수정된 부분 (update 뒤에 닫는 괄호 추가)
-    supabase.table("events").update({"status": "expired"}).eq
+    supabase.table("events").update({"status": "expired"}).eq("status", "active").lt("end_date", today).execute()
+
+if __name__ == "__main__":
+    run_crawler()
+    cleanup_expired_events()
