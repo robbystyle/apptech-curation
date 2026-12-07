@@ -30,18 +30,15 @@ def cleanup_expired_events():
         print(f"Cleanup error: {e}")
 
 def fetch_all_events_via_api():
-    """네이버 API HUB를 통해 퀴즈, 추천인, 선착순, 이벤트 글 한 번에 수집"""
+    """네이버 API HUB를 통해 퀴즈, 추천인, 선착순, 이벤트 글 수집"""
     items = []
-    # 퀴즈와 커뮤니티 혜택 키워드를 모두 포함한 통합 검색어 리스트
     queries = [
         "토스 행운퀴즈 정답",
         "캐시워크 돈버는퀴즈 정답",
         "앱테크 추천인", 
         "토스 초대코드", 
         "신규가입 이벤트", 
-        "친구초대 이벤트",
-        "선착순 기프티콘 이벤트",
-        "100% 당첨 룰렛 이벤트"
+        "선착순 기프티콘 이벤트"
     ]
     
     headers = {
@@ -50,17 +47,12 @@ def fetch_all_events_via_api():
     }
     
     for query in queries:
-        url = f"https://naverapihub.apigw.ntruss.com/search/v1/blog?query={requests.utils.quote(query)}&display=3&sort=date"
+        url = f"https://naverapihub.apigw.ntruss.com/search/v1/blog?query={requests.utils.quote(query)}&display=2&sort=date"
         try:
             res = requests.get(url, headers=headers, timeout=10)
-            print(f"[{query}] API 응답 코드: {res.status_code}")
-            
             if res.status_code == 200:
                 data = res.json()
-                post_items = data.get("items", [])
-                print(f" -> 수집된 원본 글 수: {len(post_items)}개")
-                
-                for post in post_items:
+                for post in data.get("items", []):
                     title = post["title"].replace("<b>", "").replace("</b>", "").replace("&quot;", "\"")
                     description = post["description"].replace("<b>", "").replace("</b>", "").replace("&quot;", "\"")
                     link = post["link"]
@@ -70,14 +62,14 @@ def fetch_all_events_via_api():
                         "post_url": link,
                         "source_id": f"all_api_{hash(link)}"
                     })
-            else:
-                print(f"API 에러 내용: {res.text}")
+            time.sleep(1) # API 요청 간격 조절
         except Exception as e:
             print(f"수집 오류: {e}")
             
     return items
 
 def analyze_post(title: str, content: str, post_url: str):
+    """속도 제한(429) 및 과부하(503) 대응 재시도 로직 포함 분석 함수"""
     prompt = f"""
     다음 블로그 내용을 분석해 실제 금전적 혜택, 퀴즈 정답, 추천인 코드가 있는 앱테크/이벤트인지 판별하고 JSON으로만 응답하세요.
     제목: {title}
@@ -93,28 +85,32 @@ def analyze_post(title: str, content: str, post_url: str):
     - end_date: 마감일이 명시되어 있다면 "YYYY-MM-DD", 없으면 null
     - target_url: 원본링크({post_url})
     """
-    try:
-        response = client.models.generate_content(
-            model='gemini-3.5-flash-lite',
-            contents=prompt,
-        )
-        text = response.text.strip()
-        if text.startswith("```"):
-            text = text.split("```")[1]
-            if text.startswith("json"): text = text[4:]
-            text = text.strip()
-        return json.loads(text)
-    except Exception as e:
-        print(f"Gemini 파싱 오류: {e}")
-        return {"is_valid": False}
+    
+    max_retries = 3
+    for attempt in range(max_retries):
+        try:
+            response = client.models.generate_content(
+                model='gemini-3.5-flash-lite',
+                contents=prompt,
+            )
+            text = response.text.strip()
+            if text.startswith("```"):
+                text = text.split("```")[1]
+                if text.startswith("json"): text = text[4:]
+                text = text.strip()
+            return json.loads(text)
+        except Exception as e:
+            print(f"Gemini 파싱 시도 {attempt+1} 실패: {e}")
+            if attempt < max_retries - 1:
+                print("⏳ 30초 대기 후 재시도합니다...")
+                time.sleep(30) # 429 에러 발생 시 충분히 대기
+            else:
+                return {"is_valid": False}
 
 def main():
     print("🚀 [통합 줍줍타임 크롤러] 시작...")
     
-    # 1. 크롤링 전 만료된 이벤트 및 지난 퀴즈 선행 청소
     cleanup_expired_events()
-
-    # 2. 네이버 API를 통해 퀴즈 + 커뮤니티 데이터 일괄 수집
     posts = fetch_all_events_via_api()
     print(f"총 수집된 원본 후보 글: {len(posts)}개")
     new_count = 0
@@ -126,7 +122,7 @@ def main():
 
         parsed = analyze_post(item["raw_title"], item["raw_content"], item["post_url"])
         if not parsed.get("is_valid", False):
-            time.sleep(1)
+            time.sleep(4) # 요청 간격을 4초 이상으로 늘려 분당 15회 제한 우회
             continue
 
         clean_title = parsed.get("title", item["raw_title"])
@@ -142,7 +138,7 @@ def main():
             "reward": parsed.get("reward", "혜택 지급"),
             "is_referral": True,
             "referral_code": None,  
-            "status": "pending",    # 무조건 관리자 대기실로 적재
+            "status": "pending",    
             "source_id": item["source_id"],
             "url": parsed.get("target_url", item["post_url"]),
             "end_date": parsed.get("end_date", None)
@@ -151,7 +147,9 @@ def main():
         supabase.table("events").insert(row_data).execute()
         print(f"⏳ [승인 대기 적재] {clean_title}")
         new_count += 1
-        time.sleep(2)
+        
+        # 💡 중요: 무료 티어 분당 15회 제한을 지키기 위해 요청마다 4~5초씩 대기
+        time.sleep(5)
 
     print(f"🎉 [통합 크롤러 완료] {new_count}개의 이벤트가 관리자 대기실에 쌓였습니다.")
 
