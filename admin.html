@@ -1,175 +1,163 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>체리줍줍 관리자 - 승인 대기함</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; }
-  body { background: #f1f2f6; color: #2f3542; max-width: 600px; margin: 0 auto; padding: 16px; }
-  .box { background: #fff; border-radius: 14px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
-  h2 { font-size: 18px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
-  input, select, textarea { width: 100%; padding: 11px; margin-bottom: 10px; border: 1px solid #dfe4ea; border-radius: 8px; font-size: 14px; }
-  .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none; text-align: center; display: inline-block; }
-  .btn-primary { background: #2ed573; color: #fff; }
-  .btn-dark { background: #2f3542; color: #fff; }
-  .btn-link { background: #3742fa; color: #fff; margin-bottom: 10px; font-size: 13px; padding: 9px; }
-  .btn-del { background: #ff4757; color: #fff; width: auto; padding: 8px 12px; font-size: 12px; }
-  .pending-card { border: 2px solid #ffa502; border-radius: 12px; padding: 14px; margin-bottom: 12px; background: #fffdf9; }
-  .tag { display: inline-block; font-size: 11px; font-weight: 700; background: #ffa502; color: #fff; padding: 3px 8px; border-radius: 4px; margin-bottom: 6px; }
-  .row { display: flex; gap: 8px; }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>줍줍타임 관리자 페이지</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body>
+<body style="font-family: sans-serif; background: #f3f4f6; margin: 0; padding: 20px;">
 
-<!-- 1. 로그인 영역 -->
-<div class="box" id="loginSection">
-  <h2>🔐 관리자 로그인</h2>
-  <input type="email" id="email" placeholder="관리자 이메일">
-  <input type="password" id="password" placeholder="비밀번호">
-  <button class="btn btn-dark" onclick="login()">로그인</button>
-</div>
-
-<!-- 2. 관리자 대시보드 (로그인 후 표시) -->
-<div id="adminSection" style="display:none;">
-  <div class="box">
-    <h2>
-      <span>⏳ 승인 대기 목록 (<span id="pendingCount">0</span>건)</span>
-      <button onclick="logout()" style="font-size:12px; background:none; border:none; color:#747d8c; cursor:pointer;">로그아웃</button>
-    </h2>
-    <p style="font-size:12px; color:#747d8c; margin-bottom:14px;">추천인 입력이 필요한 이벤트입니다. 원본 출처를 확인하고 코드를 수정 후 승인하세요.</p>
-    <div id="pendingList">불러오는 중...</div>
+  <!-- 상단 고정 퀵 네비게이션 -->
+  <div style="position: sticky; top: 0; background: white; padding: 12px 20px; z-index: 100; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+    <h2 style="margin: 0; font-size: 18px;">🛠️ 줍줍타임 관리자</h2>
+    <a href="#manual-register-section" style="background: #2563eb; color: white; padding: 8px 14px; border-radius: 6px; text-decoration: none; font-size: 14px; font-weight: bold;">
+      ✍️ 새 이벤트 수동 등록
+    </a>
   </div>
 
-  <div class="box">
-    <h2>✍️ 새 이벤트 직접 등록 (즉시 게시)</h2>
-    <select id="newCat">
-      <option value="앱테크추천">앱테크추천</option>
-      <option value="오늘의퀴즈">오늘의퀴즈</option>
-      <option value="선착순혜택">선착순혜택</option>
-      <option value="핫딜">핫딜</option>
-    </select>
-    <input type="text" id="newTitle" placeholder="제목 (예: OO페이 신규가입 5,000원 즉시 지급)">
-    <input type="text" id="newReward" placeholder="강조 혜택 (예: 5,000P 즉시 적립)">
-    <textarea id="newSummary" rows="3" placeholder="참여 방법 요약"></textarea>
-    <input type="text" id="newPeriod" placeholder="이벤트 기간 (예: ~12/31까지)">
-    <input type="text" id="newCode" placeholder="내 추천인 코드 (선택)">
-    <input type="url" id="newUrl" placeholder="이벤트/초대 링크 (https://...)">
-    <button class="btn btn-dark" onclick="createDirectEvent()">즉시 게시하기</button>
-  </div>
-</div>
+  <div style="max-width: 600px; margin: 20px auto;">
 
-<script>
-  const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
-  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    <h3>📋 이벤트 관리 및 승인 대기 목록</h3>
+    <div id="admin-event-container">
+      <p>불러오는 중...</p>
+    </div>
 
-  async function checkSession() {
-    const { data: { session } } = await db.auth.getSession();
-    if (session) {
-      document.getElementById('loginSection').style.display = 'none';
-      document.getElementById('adminSection').style.display = 'block';
-      loadPendingEvents();
-    }
-  }
-
-  async function login() {
-    const email = document.getElementById('email').value;
-    const password = document.getElementById('password').value;
-    const { error } = await db.auth.signInWithPassword({ email, password });
-    if (error) alert('로그인 실패: ' + error.message);
-    else checkSession();
-  }
-
-  async function logout() {
-    await db.auth.signOut();
-    location.reload();
-  }
-
-  async function loadPendingEvents() {
-    const { data, error } = await db
-      .from('events')
-      .select('*')
-      .eq('status', 'pending')
-      .order('created_at', { ascending: false });
-
-    const list = document.getElementById('pendingList');
-    document.getElementById('pendingCount').innerText = data ? data.length : 0;
-
-    if (!data || data.length === 0) {
-      list.innerHTML = '<p style="text-align:center; color:#a4b0be; padding:20px;">승인 대기 중인 이벤트가 없습니다.</p>';
-      return;
-    }
-
-    list.innerHTML = data.map(item => `
-      <div class="pending-card">
-        <span class="tag">${item.category} · 추천인 필수</span>
+    <!-- 새 이벤트 직접 수동 등록 섹션 -->
+    <div id="manual-register-section" style="margin-top: 40px; padding-top: 20px; border-top: 2px dashed #ccc;">
+      <h3>✍️ 새 이벤트 직접 등록 (즉시 게시)[span_2](start_span)[span_2](end_span)</h3>
+      <div style="background: #ffffff; padding: 20px; border-radius: 8px; border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
         
-        <!-- 🔗 원본 출처 방문 버튼 (문구 수정) -->
-        <a href="${item.url}" target="_blank" class="btn btn-link">🔗 원본 출처 가기 (클릭)</a>
+        <label style="font-size: 12px; font-weight: bold; color: #555;">카테고리 선택</label>
+        <select id="manual-category" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px;">
+          <option value="quiz">🔥 100% 퀴즈·미션</option>
+          <option value="event">🎁 선착순·이벤트</option>
+          <option value="referral">💰 추천인·CPA</option>
+          <option value="hotdeal">🛍️ 핫딜·특가</option>
+        </select>
 
-        <input type="text" id="title-${item.id}" value="${item.title}" style="font-weight:bold; margin-bottom:6px;" placeholder="제목 수정">
-        <textarea id="summary-${item.id}" rows="2" placeholder="요약 설명 수정">${item.summary || ''}</textarea>
+        <input type="text" id="manual-title" placeholder="제목 (예: [100%지급] OO페이 신규가입)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px;[span_3](start_span)"[span_3](end_span)>
+        <input type="text" id="manual-reward" placeholder="강조 혜택 (예: 5,000P 즉시 적립)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px;[span_4](start_span)"[span_4](end_span)>
+        <textarea id="manual-summary" placeholder="참여 방법 요약 (짧게 적고 링크로 안내)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; height: 80px;[span_5](start_span)"[span_5](end_span)></textarea>
+        <input type="date" id="manual-end-date" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px;[span_6](start_span)"[span_6](end_span)>
+        <input type="text" id="manual-link" placeholder="이벤트/초대 링크 (https://...)" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #d1d5db; border-radius: 6px;[span_7](start_span)"[span_7](end_span)>
         
-        <input type="text" id="code-${item.id}" placeholder="내 추천인 코드 입력 (예: CHERRY77)" value="${item.referral_code || ''}">
-        <input type="url" id="url-${item.id}" placeholder="고객이 이동할 초대/이벤트 링크 수정" value="${item.url}">
-        
-        <div class="row">
-          <button class="btn btn-primary" onclick="approveEvent(${item.id})">✅ 승인 및 즉시 게시</button>
-          <button class="btn btn-del" onclick="deleteEvent(${item.id})">삭제</button>
-        </div>
+        <button onclick="submitManualEvent()" style="width: 100%; background: #1f2937; color: white; padding: 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">
+          즉시 게시하기
+        </button>
       </div>
-    `).join('');
-  }
+    </div>
 
-  async function approveEvent(id) {
-    const title = document.getElementById(`title-${id}`).value.trim();
-    const summary = document.getElementById(`summary-${id}`).value.trim();
-    const code = document.getElementById(`code-${id}`).value.trim();
-    const url = document.getElementById(`url-${id}`).value.trim();
-    if (!title || !url) return alert('제목과 이동 링크는 필수입니다.');
+  </div>
 
-    const { error } = await db
-      .from('events')
-      .update({ 
-        title: title, 
-        summary: summary, 
-        referral_code: code, 
-        url: url, 
-        status: 'published' 
-      })
-      .eq('id', id);
+  <script>
+    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    if (error) alert('승인 오류: ' + error.message);
-    else { alert('게시 완료! 사용자 화면에 즉시 반영됩니다.'); loadPendingEvents(); }
-  }
+    window.addEventListener('DOMContentLoaded', loadAdminEvents);
 
-  async function deleteEvent(id) {
-    if (!confirm('정말 삭제하시겠습니까?')) return;
-    await db.from('events').delete().eq('id', id);
-    loadPendingEvents();
-  }
+    async function loadAdminEvents() {
+      const container = document.getElementById('admin-event-container');
+      const { data, error } = await supabase
+        .from('events')
+        .select('*')
+        .in('status', ['pending', 'active'])
+        .order('created_at', { ascending: false });
 
-  async function createDirectEvent() {
-    const payload = {
-      category: document.getElementById('newCat').value,
-      title: document.getElementById('newTitle').value.trim(),
-      reward: document.getElementById('newReward').value.trim(),
-      summary: document.getElementById('newSummary').value.trim(),
-      period: document.getElementById('newPeriod').value.trim(),
-      referral_code: document.getElementById('newCode').value.trim(),
-      url: document.getElementById('newUrl').value.trim(),
-      status: 'published'
-    };
-    if (!payload.title || !payload.url) return alert('제목과 링크를 입력하세요.');
+      if (error) {
+        container.innerHTML = '<p>데이터를 불러오지 못했습니다.</p>';
+        return;
+      }
 
-    const { error } = await db.from('events').insert([payload]);
-    if (error) alert('등록 실패: ' + error.message);
-    else { alert('즉시 게시되었습니다!'); location.reload(); }
-  }
+      if (data.length === 0) {
+        container.innerHTML = '<p style="color: #666;">등록된 이벤트가 없습니다.</p>';
+        return;
+      }
 
-  checkSession();
-</script>
+      container.innerHTML = '';
+      data.forEach(ev => {
+        const card = document.createElement('div');
+        card.style.cssText = "background: #fff; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);";
+        
+        card.innerHTML = `
+          <div style="font-size: 11px; font-weight: bold; color: #888; margin-bottom: 5px;">현재 상태: [ ${ev.status.toUpperCase()} ]</div>
+          
+          <label style="font-size: 11px; font-weight: bold; color: #555;">카테고리</label>
+          <select id="edit-category-${ev.id}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
+            <option value="quiz" ${ev.category==='quiz'?'selected':''}>🔥 100% 퀴즈·미션</option>
+            <option value="event" ${ev.category==='event'?'selected':''}>🎁 선착순·이벤트</option>
+            <option value="referral" ${ev.category==='referral'?'selected':''}>💰 추천인·CPA</option>
+            <option value="hotdeal" ${ev.category==='hotdeal'?'selected':''}>🛍️ 핫딜·특가</option>
+          </select>
+
+          <label style="font-size: 11px; font-weight: bold; color: #555;">제목</label>
+          <input type="text" id="edit-title-${ev.id}" value="${ev.title || ''}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
+
+          <label style="font-size: 11px; font-weight: bold; color: #555;">강조 혜택</label>
+          <input type="text" id="edit-reward-${ev.id}" value="${ev.reward || ''}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
+
+          <label style="font-size: 11px; font-weight: bold; color: #555;">참여 방법 요약</label>
+          <textarea id="edit-summary-${ev.id}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; height: 60px;">${ev.summary || ''}</textarea>
+
+          <label style="font-size: 11px; font-weight: bold; color: #555;">링크</label>
+          <input type="text" id="edit-link-${ev.id}" value="${ev.link || ''}" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px;">
+
+          <div style="display: flex; gap: 8px;">
+            <button onclick="approveOrSaveEvent('${ev.id}', '${ev.status}')" style="flex: 2; background: ${ev.status==='pending'?'#16a34a':'#2563eb'}; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
+              ${ev.status==='pending' ? '✅ 승인 및 게시' : '💾 수정 내용 저장'}
+            </button>
+            <button onclick="deleteEvent('${ev.id}')" style="flex: 1; background: #dc2626; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
+              🗑️ 삭제
+            </button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    async function approveOrSaveEvent(eventId, currentStatus) {
+      const updateData = {
+        category: document.getElementById(`edit-category-${eventId}`).value,
+        title: document.getElementById(`edit-title-${eventId}`).value,
+        reward: document.getElementById(`edit-reward-${eventId}`).value,
+        summary: document.getElementById(`edit-summary-${eventId}`).value,
+        link: document.getElementById(`edit-link-${eventId}`).value
+      };
+
+      if (currentStatus === 'pending') {
+        updateData.status = 'active';
+      }
+
+      const { error } = await supabase.from('events').update(updateData).eq('id', eventId);
+      if (error) alert('처리 실패: ' + error.message);
+      else { alert('성공적으로 반영되었습니다!'); loadAdminEvents(); }
+    }
+
+    async function deleteEvent(eventId) {
+      if (!confirm('정말 이 이벤트를 삭제하시겠습니까?')) return;
+      const { error } = await supabase.from('events').delete().eq('id', eventId);
+      if (error) alert('삭제 실패: ' + error.message);
+      else { alert('삭제되었습니다.'); loadAdminEvents(); }
+    }
+
+    async function submitManualEvent() {
+      const category = document.getElementById('manual-category').value;
+      const title = document.getElementById('manual-title').value;
+      const reward = document.getElementById('manual-reward').value;
+      const summary = document.getElementById('manual-summary').value;
+      const endDate = document.getElementById('manual-end-date').value;
+      const link = document.getElementById('manual-link').value;
+
+      if (!title || !link) { alert('제목과 링크는 필수 입력입니다.'); return; }
+
+      const { error } = await supabase.from('events').insert([{
+        category, title, reward, summary, end_date: endDate || null, link, status: 'active'
+      }]);
+
+      if (error) alert('등록 실패: ' + error.message);
+      else { alert('성공적으로 등록되었습니다!'); location.reload(); }
+    }
+  </script>
 </body>
 </html>
