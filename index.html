@@ -10,7 +10,6 @@
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; }
   body { background: var(--bg); color: var(--text); max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: 40px; }
   
-  /* 🌟 헤더와 카테고리를 통째로 감싸서 상단에 고정 */
   .sticky-top-wrapper {
     position: sticky;
     top: 0;
@@ -31,7 +30,7 @@
   .card { background: var(--card); border-radius: 16px; padding: 18px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
   .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .cat { font-size: 11px; font-weight: 700; color: var(--primary); background: #fff0f1; padding: 4px 8px; border-radius: 6px; }
-  .period { font-size: 11px; color: var(--sub); }
+  .period { font-size: 11px; color: var(--sub); font-weight: 600; }
   .title { font-size: 16px; font-weight: 700; line-height: 1.4; margin-bottom: 6px; }
   .reward { font-size: 15px; font-weight: 800; color: #1e90ff; margin-bottom: 8px; }
   .summary { font-size: 13px; color: #57606f; line-height: 1.5; background: #f8f9fa; padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; white-space: pre-line; }
@@ -43,7 +42,6 @@
 </head>
 <body>
 
-<!-- 🌟 상단 고정을 위해 헤더와 탭을 .sticky-top-wrapper로 감쌌습니다 -->
 <div class="sticky-top-wrapper">
   <header>
     <h1>⏰ 줍줍타임</h1>
@@ -99,23 +97,31 @@
       return;
     }
 
-    feed.innerHTML = filtered.map(item => `
-      <article class="card">
-        <div class="card-top">
-          <span class="cat">${item.category}</span>
-          <span class="period">${item.period || '상시 진행'}</span>
-        </div>
-        <h2 class="title">${item.title}</h2>
-        <div class="reward">${item.reward || ''}</div>
-        ${item.summary ? `<div class="summary">${item.summary}</div>` : ''}
-        <div class="btn-group">
-          <a class="btn btn-link" href="${item.url || item.target_url || '#'}" target="_blank" rel="noopener" 
-             onclick="${item.referral_code ? `navigator.clipboard.writeText('${item.referral_code}'); alert('추천인 코드 [${item.referral_code}]가 복사되었습니다! 가입 시 붙여넣기 하세요.');` : ''}">
-             ${item.referral_code ? `혜택 받으러 가기 (코드: ${item.referral_code} 복사)` : '혜택 받으러 가기'}
-          </a>
-        </div>
-      </article>
-    `).join('');
+    feed.innerHTML = filtered.map(item => {
+      // 마감일 포맷팅 적용
+      let periodText = '상시 진행';
+      if (item.end_date) {
+        const dateOnly = item.end_date.split('T')[0];
+        periodText = `~ ${dateOnly} 마감`;
+      }
+
+      return `
+        <article class="card">
+          <div class="card-top">
+            <span class="cat">${item.category || '기타'}</span>
+            <span class="period">${periodText}</span>
+          </div>
+          <h2 class="title">${item.title}</h2>
+          <div class="reward">${item.reward || ''}</div>
+          ${item.summary ? `<div class="summary">${item.summary}</div>` : ''}
+          <div class="btn-group">
+            <a class="btn btn-link" href="${item.url || item.target_url || '#'}" target="_blank" rel="noopener">
+               혜택 받으러 가기
+            </a>
+          </div>
+        </article>
+      `;
+    }).join('');
   }
 
   document.getElementById('categoryTabs').addEventListener('click', (e) => {
