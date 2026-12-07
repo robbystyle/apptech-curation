@@ -119,6 +119,7 @@ def main():
         
         # 👈 핵심: 정부 지원금 뉴스나 낚시글은 여기서 완전히 차단됨
         if not parsed.get("is_valid", False):
+            time.sleep(4)
             continue
 
         clean_title = parsed.get("title", item["raw_title"])
@@ -138,7 +139,7 @@ def main():
         supabase.table("events").insert(row_data).execute()
         print(f"✅ 알짜 퀴즈 등록: {clean_title} -> {official_url}")
         new_count += 1
-        time.sleep(1)
+        time.sleep(4)
 
     print(f"🎉 완료! {new_count}개의 순수 퀴즈 혜택이 반영되었습니다.")
 
