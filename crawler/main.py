@@ -123,7 +123,7 @@ def main():
 
         clean_title = parsed.get("title", item["raw_title"])
         
-        # 🌟 2차 핵심: 이미 DB에 똑같은 제목의 퀴즈가 등록되어 있다면 중복 등록 방지!
+        # 2차: 이미 DB에 똑같은 제목의 퀴즈가 등록되어 있다면 중복 등록 방지
         title_check = supabase.table("events").select("id").eq("title", clean_title).execute()
         if title_check.data:
             print(f"⏩ 이미 등록된 중복 퀴즈 스킵: {clean_title}")
@@ -146,6 +146,7 @@ def main():
         print(f"✅ 알짜 퀴즈 등록: {clean_title}")
         new_count += 1
         time.sleep(4)
+
 
 
     print(f"🎉 완료! {new_count}개의 순수 퀴즈 혜택이 반영되었습니다.")
