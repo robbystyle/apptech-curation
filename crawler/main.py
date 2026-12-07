@@ -50,7 +50,7 @@ def fetch_naver_api_hub():
     }
     
     for query in queries:
-        url = f"https://naverapihub.apigw.ntruss.com/search/v1/blog?query={requests.utils.quote(query)}&display=5&sort=date"
+        url = f"https://naverapihub.apigw.ntruss.com/search/v1/blog?query={requests.utils.quote(query)}&display=2&sort=date"
         try:
             res = requests.get(url, headers=headers, timeout=10)
             if res.status_code == 200:
@@ -113,7 +113,7 @@ def main():
 
         parsed = clean_and_summarize(item["raw_title"], item["raw_content"])
         if not parsed or not parsed.get("is_valid", False):
-            time.sleep(2)
+            time.sleep(6)
             continue
 
         clean_title = parsed.get("title", item["raw_title"])
@@ -140,7 +140,7 @@ def main():
         supabase.table("events").insert(row_data).execute()
         print(f"✅ 알짜 퀴즈 등록: {clean_title}")
         new_count += 1
-        time.sleep(4)
+        time.sleep(6)
 
     print(f"🎉 완료! {new_count}개의 순수 퀴즈 혜택이 반영되었습니다.")
 
