@@ -65,11 +65,11 @@
   let selectedCat = '전체';
 
   async function fetchEvents() {
-    // 💡 테스트 및 원활한 출력을 위해 active, published 뿐만 아니라 pending 상태 데이터도 함께 가져오도록 수정
+    // 💡 오직 active 및 published 상태인 승인된 이벤트만 가져오도록 원복
     const { data, error } = await db
       .from('events')
       .select('*')
-      .in('status', ['active', 'published', 'pending'])
+      .in('status', ['active', 'published'])
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -96,7 +96,7 @@
     }
 
     if (filtered.length === 0) {
-      feed.innerHTML = `<div class="empty">현재 등록된 이벤트가 없습니다. (총 수집 데이터: ${eventsData.length}개)</div>`;
+      feed.innerHTML = `<div class="empty">현재 게시된 이벤트가 없습니다.</div>`;
       return;
     }
 
