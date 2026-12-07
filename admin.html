@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>줍줍타임 관리자 페이지</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)"></script>
 </head>
 <body style="font-family: sans-serif; background: #f3f4f6; margin: 0; padding: 20px; padding-bottom: 80px;">
 
@@ -27,11 +27,10 @@
       <div style="display: flex; gap: 8px;">
         <select id="filter-category" onchange="filterEvents()" style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px;">
           <option value="전체">카테고리: 전체</option>
-          <option value="오늘의퀴즈">오늘의퀴즈</option>
-          <option value="선착순혜택">선착순혜택</option>
-          <option value="앱테크추천">앱테크추천</option>
-          <option value="핫딜">핫딜</option>
-          <option value="toss">toss</option>
+          <option value="100%즉시지급">100%즉시지급</option>
+          <option value="퀴즈·미션정답">퀴즈·미션정답</option>
+          <option value="추첨이벤트">추첨이벤트</option>
+          <option value="특가핫딜">특가핫딜</option>
         </select>
         <select id="filter-status" onchange="filterEvents()" style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px;">
           <option value="전체">상태: 전체</option>
@@ -53,16 +52,15 @@
         
         <label style="font-size: 12px; font-weight: bold; color: #555;">카테고리 선택</label>
         <select id="manual-category" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
-          <option value="오늘의퀴즈">오늘의퀴즈</option>
-          <option value="선착순혜택">선착순혜택</option>
-          <option value="앱테크추천">앱테크추천</option>
-          <option value="핫딜">핫딜</option>
-          <option value="toss">toss</option>
+          <option value="100%즉시지급">100%즉시지급</option>
+          <option value="퀴즈·미션정답">퀴즈·미션정답</option>
+          <option value="추첨이벤트">추첨이벤트</option>
+          <option value="특가핫딜">특가핫딜</option>
         </select>
 
         <input type="text" id="manual-title" placeholder="제목" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
-        <input type="text" id="manual-reward" placeholder="강조 혜택" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
-        <textarea id="manual-summary" placeholder="참여 방법 요약" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; height: 80px; box-sizing: border-box;"></textarea>
+        <input type="text" id="manual-reward" placeholder="강조 혜택 (예: 1,000P 지급 / 정답 공유)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
+        <textarea id="manual-summary" placeholder="참여 방법 요약 (퀴즈인 경우 [정답]과 [참여 경로] 포함)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; height: 80px; box-sizing: border-box;"></textarea>
         
         <label style="font-size: 12px; font-weight: bold; color: #555;">마감일 설정</label>
         <input type="date" id="manual-end-date" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
@@ -83,7 +81,7 @@
   </button>
 
   <script>
-    const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
+    const SUPABASE_URL = '[https://bowszbimobrplpjjduvi.supabase.co](https://bowszbimobrplpjjduvi.supabase.co)';
     const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -134,11 +132,11 @@
       if (selectedCat !== '전체') {
         filtered = filtered.filter(function(ev) {
           const cat = ev.category || '';
-          if (selectedCat === '오늘의퀴즈') return cat === '오늘의퀴즈' || cat === 'quiz';
-          if (selectedCat === '선착순혜택') return cat === '선착순혜택' || cat === 'event';
-          if (selectedCat === '앱테크추천') return cat === '앱테크추천' || cat === 'referral';
-          if (selectedCat === '핫딜') return cat === '핫딜' || cat === 'hotdeal';
-          if (selectedCat === 'toss') return cat === 'toss';
+          // 구버전 영문 카테고리(quiz, event 등)와 신규 한글 카테고리 호환 매핑
+          if (selectedCat === '100%즉시지급') return cat === '100%즉시지급' || cat === 'event' || cat === '선착순혜택';
+          if (selectedCat === '퀴즈·미션정답') return cat === '퀴즈·미션정답' || cat === 'quiz' || cat === '오늘의퀴즈';
+          if (selectedCat === '추첨이벤트') return cat === '추첨이벤트';
+          if (selectedCat === '특가핫딜') return cat === '특가핫딜' || cat === 'hotdeal' || cat === '핫딜';
           return cat === selectedCat;
         });
       }
@@ -150,7 +148,6 @@
         });
       }
 
-      // 검색 결과 개수 갱신
       countBadge.innerText = '검색 결과: ' + filtered.length + '개';
 
       if (filtered.length === 0) {
@@ -165,7 +162,7 @@
 
         const status = ev.status || 'pending';
         const isPending = status === 'pending';
-        const cat = ev.category || '오늘의퀴즈';
+        const cat = ev.category || '100%즉시지급';
         const linkUrl = ev.url || ev.link || '#';
         const endDateVal = ev.end_date ? ev.end_date.split('T')[0] : '';
 
@@ -177,11 +174,10 @@
 
           '<label style="font-size: 11px; font-weight: bold; color: #555;">카테고리</label>' +
           '<select id="edit-category-' + ev.id + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
-            '<option value="오늘의퀴즈"' + (cat === '오늘의퀴즈' || cat === 'quiz' ? ' selected' : '') + '>오늘의퀴즈</option>' +
-            '<option value="선착순혜택"' + (cat === '선착순혜택' || cat === 'event' ? ' selected' : '') + '>선착순혜택</option>' +
-            '<option value="앱테크추천"' + (cat === '앱테크추천' || cat === 'referral' ? ' selected' : '') + '>앱테크추천</option>' +
-            '<option value="핫딜"' + (cat === '핫딜' || cat === 'hotdeal' ? ' selected' : '') + '>핫딜</option>' +
-            '<option value="toss"' + (cat === 'toss' ? ' selected' : '') + '>toss</option>' +
+            '<option value="100%즉시지급"' + (cat === '100%즉시지급' || cat === 'event' || cat === '선착순혜택' ? ' selected' : '') + '>100%즉시지급</option>' +
+            '<option value="퀴즈·미션정답"' + (cat === '퀴즈·미션정답' || cat === 'quiz' || cat === '오늘의퀴즈' ? ' selected' : '') + '>퀴즈·미션정답</option>' +
+            '<option value="추첨이벤트"' + (cat === '추첨이벤트' ? ' selected' : '') + '>추첨이벤트</option>' +
+            '<option value="특가핫딜"' + (cat === '특가핫딜' || cat === 'hotdeal' || cat === '핫딜' ? ' selected' : '') + '>특가핫딜</option>' +
           '</select>' +
 
           '<label style="font-size: 11px; font-weight: bold; color: #555;">제목</label>' +
@@ -190,8 +186,8 @@
           '<label style="font-size: 11px; font-weight: bold; color: #555;">강조 혜택</label>' +
           '<input type="text" id="edit-reward-' + ev.id + '" value="' + escapeHtml(ev.reward) + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
 
-          '<label style="font-size: 11px; font-weight: bold; color: #555;">참여 방법 요약</label>' +
-          '<textarea id="edit-summary-' + ev.id + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; height: 60px; box-sizing: border-box;">' + escapeHtml(ev.summary) + '</textarea>' +
+          '<label style="font-size: 11px; font-weight: bold; color: #555;">참여 방법 및 퀴즈 정답 요약</label>' +
+          '<textarea id="edit-summary-' + ev.id + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; height: 70px; box-sizing: border-box;">' + escapeHtml(ev.summary) + '</textarea>' +
 
           '<label style="font-size: 11px; font-weight: bold; color: #555;">마감일</label>' +
           '<input type="date" id="edit-end-date-' + ev.id + '" value="' + endDateVal + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
