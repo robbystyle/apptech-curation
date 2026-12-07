@@ -72,7 +72,10 @@ def run_crawler():
         for item in items:
             title = item.get("title", "").replace("<b>", "").replace("</b>", "")
             desc = item.get("description", "").replace("<b>", "").replace("</b>", "")
-            link = item.link if hasattr(item, 'link') else item.get("link")
+            link = item.get("link", "")
+
+            if not link:
+                continue
 
             # 중복 링크 체크
             existing = supabase.table("events").select("id").eq("url", link).execute()
@@ -95,9 +98,5 @@ def run_crawler():
 
 def cleanup_expired_events():
     today = datetime.now().strftime("%Y-%m-%d")
-    # 마감일이 지난 active 상태의 이벤트를 expired로 변경
-    supabase.table("events").update({"status": "expired"}.eq("status", "active").lt("end_date", today).execute()
-
-if __name__ == "__main__":
-    run_crawler()
-    cleanup_expired_events()
+    # 괄호 오류가 수정된 부분 (update 뒤에 닫는 괄호 추가)
+    supabase.table("events").update({"status": "expired"}).eq
