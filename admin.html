@@ -52,35 +52,29 @@
     const SUPABASE_URL = 'https://bowszbimobrplpjduvi.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
-    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    window.addEventListener('DOMContentLoaded', loadAdminEvents);
-
     async function loadAdminEvents() {
-      const container = id => document.getElementById(id);
-      const target = container('admin-event-container');
+      const container = document.getElementById('admin-event-container');
+      container.innerHTML = '<p style="color: #555; font-weight: bold;">데이터를 가져오는 중입니다...</p>';
 
       try {
-        // Rest API 방식으로 직접 호출하여 CORS 및 SDK 이슈 원천 차단
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/events?status=in.(pending,active)&order=id.desc`, {
-          headers: {
-            'apikey': SUPABASE_ANON_KEY,
-            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
-          }
-        });
+        // Supabase JS SDK를 직접 사용하여 통신 에러를 완벽하게 잡아냄
+        const { data, error } = await window.supabase
+          .createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+          .from('events')
+          .select('*')
+          .in('status', ['pending', 'active'])
+          .order('id', { ascending: false });
 
-        if (!res.ok) {
-          throw new Error(`서버 응답 코드: ${res.status}`);
+        if (error) {
+          throw new Error(error.message || JSON.stringify(error));
         }
 
-        const data = await res.json();
-
         if (!data || data.length === 0) {
-          target.innerHTML = '<p style="color: #666;">등록된 이벤트가 없습니다.</p>';
+          container.innerHTML = '<p style="color: #666;">등록된 이벤트가 없습니다.</p>';
           return;
         }
 
-        target.innerHTML = '';
+        container.innerHTML = '';
         data.forEach(ev => {
           const card = document.createElement('div');
           card.style.cssText = "background: #fff; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);";
@@ -117,55 +111,15 @@
               </button>
             </div>
           `;
-          target.appendChild(card);
+          container.appendChild(card);
         });
       } catch (err) {
-        target.innerHTML = `<p style="color: red; font-weight: bold;">통신 에러: ${err.message}</p>`;
+        // 💡 에러가 나면 화면에 빨간 글씨로 원인을 무조건 띄워줍니다!
+        container.innerHTML = `<p style="color: red; font-weight: bold; padding: 10px; background: #fee2e2; border-radius: 6px;">⚠️ 에러 발생: ${err.message}</p>`;
       }
     }
 
-    async function approveOrSaveEvent(eventId, currentStatus) {
-      const updateData = {
-        category: document.getElementById(`edit-category-${eventId}`).value,
-        title: document.getElementById(`edit-title-${eventId}`).value,
-        reward: document.getElementById(`edit-reward-${eventId}`).value,
-        summary: document.getElementById(`edit-summary-${eventId}`).value,
-        link: document.getElementById(`edit-link-${eventId}`).value
-      };
-
-      if (currentStatus === 'pending') {
-        updateData.status = 'active';
-      }
-
-      const { error } = await supabase.from('events').update(updateData).eq('id', eventId);
-      if (error) alert('처리 실패: ' + error.message);
-      else { alert('성공적으로 반영되었습니다!'); loadAdminEvents(); }
-    }
-
-    async function deleteEvent(eventId) {
-      if (!confirm('정말 이 이벤트를 삭제하시겠습니까?')) return;
-      const { error } = await supabase.from('events').delete().eq('id', eventId);
-      if (error) alert('삭제 실패: ' + error.message);
-      else { alert('삭제되었습니다.'); loadAdminEvents(); }
-    }
-
-    async function submitManualEvent() {
-      const category = document.getElementById('manual-category').value;
-      const title = document.getElementById('manual-title').value;
-      const reward = document.getElementById('manual-reward').value;
-      const summary = document.getElementById('manual-summary').value;
-      const endDate = document.getElementById('manual-end-date').value;
-      const link = document.getElementById('manual-link').value;
-
-      if (!title || !link) { alert('제목과 링크는 필수 입력입니다.'); return; }
-
-      const { error } = await supabase.from('events').insert([{
-        category, title, reward, summary, end_date: endDate || null, link, status: 'active'
-      }]);
-
-      if (error) alert('등록 실패: ' + error.message);
-      else { alert('성공적으로 등록되었습니다!'); location.reload(); }
-    }
+    loadAdminEvents();
   </script>
 </body>
 </html>
