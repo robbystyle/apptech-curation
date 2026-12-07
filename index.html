@@ -4,19 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>줍줍타임 - 실시간 앱테크·퀴즈·혜택 모음</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)"></script>
 <style>
   :root { --primary: #ff4757; --bg: #f5f6fa; --card: #ffffff; --text: #2f3542; --sub: #747d8c; }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; }
   body { background: var(--bg); color: var(--text); max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: 40px; }
   
-  .sticky-top-wrapper {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    background: var(--bg);
-  }
-
+  .sticky-top-wrapper { position: sticky; top: 0; z-index: 100; background: var(--bg); }
   header { background: var(--card); padding: 16px 20px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
   header h1 { font-size: 20px; font-weight: 800; color: var(--primary); letter-spacing: -0.5px; }
   .live-badge { font-size: 11px; background: #ffeaa7; color: #d63031; padding: 4px 8px; border-radius: 12px; font-weight: 700; }
@@ -50,11 +44,10 @@
 
   <div class="tabs" id="categoryTabs">
     <button class="tab active" data-cat="전체">전체</button>
-    <button class="tab" data-cat="오늘의퀴즈">오늘의퀴즈</button>
-    <button class="tab" data-cat="선착순혜택">선착순혜택</button>
-    <button class="tab" data-cat="앱테크추천">앱테크추천</button>
-    <button class="tab" data-cat="핫딜">핫딜</button>
-    <button class="tab" data-cat="toss">toss</button>
+    <button class="tab" data-cat="100%즉시지급">100%즉시지급</button>
+    <button class="tab" data-cat="퀴즈·미션정답">퀴즈·미션정답</button>
+    <button class="tab" data-cat="추첨이벤트">추첨이벤트</button>
+    <button class="tab" data-cat="특가핫딜">특가핫딜</button>
   </div>
 </div>
 
@@ -63,7 +56,7 @@
 </main>
 
 <script>
-  const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
+  const SUPABASE_URL = '[https://bowszbimobrplpjjduvi.supabase.co](https://bowszbimobrplpjjduvi.supabase.co)';
   const SUPABASE_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
   
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -98,7 +91,6 @@
     }
 
     feed.innerHTML = filtered.map(item => {
-      // 마감일 포맷팅 적용
       let periodText = '상시 진행';
       if (item.end_date) {
         const dateOnly = item.end_date.split('T')[0];
