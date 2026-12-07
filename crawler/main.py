@@ -26,7 +26,7 @@ def cleanup_old_events():
 
 def get_official_app_url(title: str) -> str:
     """글 제목에 포함된 앱 이름을 인식해 공식 앱/사이트로 연결"""
-    if "토스" in title:
+    if "토ส" in title:
         return "https://toss.im"
     elif "캐시워크" in title:
         return "https://www.cashwalk.com"
@@ -42,7 +42,6 @@ def get_official_app_url(title: str) -> str:
 
 def fetch_naver_api_hub():
     items = []
-    # 확실한 앱테크 퀴즈 위주로 검색
     queries = ["토스 행운퀴즈 정답", "캐시워크 돈버는퀴즈 정답", "신한 쏠퀴즈 정답", "비트버니 오늘의 퀴즈 정답"]
     
     headers = {
@@ -76,12 +75,11 @@ def clean_and_summarize(title: str, content: str):
     요약내용: {content}
     
     규칙:
-    - is_valid: 요약내용 안에 퀴즈의 '구체적인 정답(예: O, X, 1번, 특정 단어/숫자)'이 명확히 적혀 있을 때만 true. 
-      ⚠️ 절대 주의: 정답을 찾을 수 없어서 "본문 참조", "통합본 확인", "힌트 확인", "앱에서 확인하세요" 등으로 적어야 하는 글은 무조건 false로 처리할 것!
+    - is_valid: 요약내용 안에 퀴즈의 '구체적인 정답(예: O, X, 1번, 특정 단어/숫자)'이 명확히 적혀 있을 때만 true. 정답을 찾을 수 없어서 "본문 참조", "통합본 확인", "힌트 확인", "앱에서 확인하세요" 등으로 적어야 하는 글은 무조건 false!
     - title: 앱 이름과 퀴즈명 (예: "신한 슈퍼SOL 출석퀴즈 정답", 25자 이내)
-    - summary: 아래 형식에 맞춰 '정답'과 '앱 내 진입 경로'를 깔끔하게 작성할 것.
+    - summary: 아래 형식에 맞춰 '정답'과 '앱 내 진입 경로'를 작성할 것.
       형식: "정답: [추출한 정답] | 경로: [앱 내 메뉴 위치]"
-      (경로 작성 기준: 원문에 경로가 있으면 활용하고, 없다면 AI의 지식을 바탕으로 해당 앱의 대표 퀴즈 메뉴를 안내할 것. 예: 토스 앱 하단 [혜택] > [행운퀴즈], 신한 SOL뱅크 > [쏠야구] 또는 [혜택], 카카오뱅크 하단 [혜택] > [OX 퀴즈], 캐시워크 홈 > [돈버는퀴즈], 비트버니 홈 > [오늘의 퀴즈]. 생소한 앱이면 "해당 앱 홈 또는 혜택 메뉴"로 표기)
+      (경로 예시: 토스 앱 하단 [혜택] > [행운퀴즈], 신한 SOL뱅크 > [쏠야구] 또는 [혜택], 카카오뱅크 하단 [혜택] > [OX 퀴즈], 캐시워크 홈 > [돈버는퀴즈], 비트버니 홈 > [오늘의 퀴즈])
     - category: '오늘의퀴즈'
     - reward: 예상 혜택 (예: '랜덤 포인트', '캐시')
     """
@@ -101,8 +99,6 @@ def clean_and_summarize(title: str, content: str):
         print(f"Gemini AI 요약 에러: {e}")
         return {"is_valid": False}
 
-
-
 def main():
     print("🚀 실시간 앱테크 수집 및 정제 시작...")
     cleanup_old_events()
@@ -110,8 +106,7 @@ def main():
     scraped_items = fetch_naver_api_hub()
     new_count = 0
 
-        for item in scraped_items:
-        # 1차: source_id 중복 검사
+    for item in scraped_items:
         existing = supabase.table("events").select("id").eq("source_id", item["source_id"]).execute()
         if existing.data:
             continue
@@ -123,7 +118,7 @@ def main():
 
         clean_title = parsed.get("title", item["raw_title"])
         
-        # 2차: 이미 DB에 똑같은 제목의 퀴즈가 등록되어 있다면 중복 등록 방지
+        # 🌟 제목 기준 중복 체크 (동일한 퀴즈 정답이 중복으로 쌓이는 것 방지)
         title_check = supabase.table("events").select("id").eq("title", clean_title).execute()
         if title_check.data:
             print(f"⏩ 이미 등록된 중복 퀴즈 스킵: {clean_title}")
@@ -146,8 +141,6 @@ def main():
         print(f"✅ 알짜 퀴즈 등록: {clean_title}")
         new_count += 1
         time.sleep(4)
-
-
 
     print(f"🎉 완료! {new_count}개의 순수 퀴즈 혜택이 반영되었습니다.")
 
