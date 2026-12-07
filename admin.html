@@ -6,17 +6,38 @@
   <title>줍줍타임 관리자 페이지</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body style="font-family: sans-serif; background: #f3f4f6; margin: 0; padding: 20px;">
+<body style="font-family: sans-serif; background: #f3f4f6; margin: 0; padding: 20px; padding-bottom: 80px;">
 
-  <!-- 상단 고정 바 간격 및 정렬 개선 -->
+  <!-- 상단 고정 바 -->
   <div style="position: sticky; top: 0; background: white; padding: 12px 16px; z-index: 100; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-    <h2 style="margin: 0; font-size: 17px; white-space: nowrap;">🛠️ 줍줍타임 관리자</h2>
+    <h2 style="margin: 0; font-size: 17px; white-space: nowrap; cursor: pointer;" onclick="window.scrollTo({top: 0, behavior: 'smooth'});">🛠️ 줍줍타임 관리자</h2>
     <a href="#manual-register-section" style="background: #2563eb; color: white; padding: 8px 12px; border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: bold; white-space: nowrap;">
       ✍️ 수동 등록
     </a>
   </div>
 
   <div style="max-width: 600px; margin: 20px auto;">
+
+    <!-- 🔍 필터 섹션 (카테고리별 + 상태별) -->
+    <div style="background: #ffffff; padding: 15px; border-radius: 8px; border: 1px solid #e5e7eb; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+      <h4 style="margin: 0 0 10px 0; font-size: 14px; color: #374151;">🔎 이벤트 필터 검색</h4>
+      <div style="display: flex; gap: 8px;">
+        <select id="filter-category" onchange="filterEvents()" style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px;">
+          <option value="전체">카테고리: 전체</option>
+          <option value="오늘의퀴즈">오늘의퀴즈</option>
+          <option value="선착순혜택">선착순혜택</option>
+          <option value="앱테크추천">앱테크추천</option>
+          <option value="핫딜">핫딜</option>
+          <option value="toss">toss</option>
+        </select>
+        <select id="filter-status" onchange="filterEvents()" style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px;">
+          <option value="전체">상태: 전체</option>
+          <option value="pending">pending (대기중)</option>
+          <option value="active">active (게시중)</option>
+          <option value="expired">expired (만료됨)</option>
+        </select>
+      </div>
+    </div>
 
     <h3>📋 이벤트 관리 및 승인 대기 목록</h3>
     <div id="admin-event-container">
@@ -53,11 +74,17 @@
 
   </div>
 
+  <!-- ⬆️ 우측 하단 고정 최상단 이동 버튼 (TOP 버튼) -->
+  <button onclick="window.scrollTo({top: 0, behavior: 'smooth'});" style="position: fixed; bottom: 20px; right: 20px; background: #2563eb; color: white; border: none; border-radius: 50%; width: 45px; height: 45px; font-size: 14px; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.2); cursor: pointer; z-index: 1000;">
+    TOP
+  </button>
+
   <script>
     const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    let allEvents = []; // 전체 원본 데이터 보관용
 
     function escapeHtml(str) {
       if (!str) return '';
@@ -85,66 +112,92 @@
           return;
         }
 
-        if (!data || data.length === 0) {
-          container.innerHTML = '<p style="color: #666; font-weight: bold;">등록된 이벤트가 없습니다.</p>';
-          return;
-        }
+        allEvents = data || [];
+        filterEvents(); // 필터 조건에 맞춰 렌더링 실행
 
-        container.innerHTML = '';
-        data.forEach(function(ev) {
-          const card = document.createElement('div');
-          card.style.cssText = 'background: #fff; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);';
-
-          const status = ev.status || 'pending';
-          const isPending = status === 'pending';
-          const cat = ev.category || '오늘의퀴즈';
-          const linkUrl = ev.url || ev.link || '#';
-          const endDateVal = ev.end_date ? ev.end_date.split('T')[0] : '';
-
-          card.innerHTML =
-            '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">' +
-              '<div style="font-size: 11px; font-weight: bold; color: ' + (isPending ? '#d97706' : '#16a34a') + ';">현재 상태: [ ' + escapeHtml(status.toUpperCase()) + ' ]</div>' +
-              (linkUrl !== '#' ? '<a href="' + escapeHtml(linkUrl) + '" target="_blank" rel="noopener" style="font-size: 12px; background: #e0f2fe; color: #0284c7; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">🔗 원본 링크 방문</a>' : '') +
-            '</div>' +
-
-            '<label style="font-size: 11px; font-weight: bold; color: #555;">카테고리</label>' +
-            '<select id="edit-category-' + ev.id + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
-              '<option value="오늘의퀴즈"' + (cat === '오늘의퀴즈' || cat === 'quiz' ? ' selected' : '') + '>오늘의퀴즈</option>' +
-              '<option value="선착순혜택"' + (cat === '선착순혜택' || cat === 'event' ? ' selected' : '') + '>선착순혜택</option>' +
-              '<option value="앱테크추천"' + (cat === '앱테크추천' || cat === 'referral' ? ' selected' : '') + '>앱테크추천</option>' +
-              '<option value="핫딜"' + (cat === '핫딜' || cat === 'hotdeal' ? ' selected' : '') + '>핫딜</option>' +
-              '<option value="toss"' + (cat === 'toss' ? ' selected' : '') + '>toss</option>' +
-            '</select>' +
-
-            '<label style="font-size: 11px; font-weight: bold; color: #555;">제목</label>' +
-            '<input type="text" id="edit-title-' + ev.id + '" value="' + escapeHtml(ev.title) + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
-
-            '<label style="font-size: 11px; font-weight: bold; color: #555;">강조 혜택</label>' +
-            '<input type="text" id="edit-reward-' + ev.id + '" value="' + escapeHtml(ev.reward) + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
-
-            '<label style="font-size: 11px; font-weight: bold; color: #555;">참여 방법 요약</label>' +
-            '<textarea id="edit-summary-' + ev.id + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; height: 60px; box-sizing: border-box;">' + escapeHtml(ev.summary) + '</textarea>' +
-
-            '<label style="font-size: 11px; font-weight: bold; color: #555;">마감일</label>' +
-            '<input type="date" id="edit-end-date-' + ev.id + '" value="' + endDateVal + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
-
-            '<label style="font-size: 11px; font-weight: bold; color: #555;">링크 (URL)</label>' +
-            '<input type="text" id="edit-link-' + ev.id + '" value="' + escapeHtml(linkUrl) + '" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
-
-            '<div style="display: flex; gap: 8px;">' +
-              '<button onclick="approveOrSaveEvent(\'' + ev.id + '\', \'' + escapeHtml(status) + '\')" style="flex: 2; background: ' + (isPending ? '#16a34a' : '#2563eb') + '; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">' +
-                (isPending ? '✅ 승인 및 게시' : '💾 수정 내용 저장') +
-              '</button>' +
-              '<button onclick="deleteEvent(\'' + ev.id + '\')" style="flex: 1; background: #dc2626; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">' +
-                '🗑️ 삭제' +
-              '</button>' +
-            '</div>';
-
-          container.appendChild(card);
-        });
       } catch (err) {
         container.innerHTML = '<div style="background: #ffe6e6; color: #dc2626; padding: 15px; border-radius: 8px; font-weight: bold;">❌ 코드 실행 에러: ' + escapeHtml(err.message) + '</div>';
       }
+    }
+
+    // 카테고리 및 상태 필터 적용 함수
+    function filterEvents() {
+      const selectedCat = document.getElementById('filter-category').value;
+      const selectedStatus = document.getElementById('filter-status').value;
+      const container = document.getElementById('admin-event-container');
+
+      let filtered = allEvents;
+
+      if (selectedCat !== '전체') {
+        filtered = filtered.filter(function(ev) {
+          return ev.category === selectedCat;
+        });
+      }
+
+      if (selectedStatus !== '전체') {
+        filtered = filtered.filter(function(ev) {
+          const st = ev.status || 'pending';
+          return st === selectedStatus;
+        });
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<p style="color: #666; font-weight: bold; text-align: center; padding: 20px;">조건에 일치하는 이벤트가 없습니다.</p>';
+        return;
+      }
+
+      container.innerHTML = '';
+      filtered.forEach(function(ev) {
+        const card = document.createElement('div');
+        card.style.cssText = 'background: #fff; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);';
+
+        const status = ev.status || 'pending';
+        const isPending = status === 'pending';
+        const cat = ev.category || '오늘의퀴즈';
+        const linkUrl = ev.url || ev.link || '#';
+        const endDateVal = ev.end_date ? ev.end_date.split('T')[0] : '';
+
+        card.innerHTML =
+          '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">' +
+            '<div style="font-size: 11px; font-weight: bold; color: ' + (isPending ? '#d97706' : '#16a34a') + ';">현재 상태: [ ' + escapeHtml(status.toUpperCase()) + ' ]</div>' +
+            (linkUrl !== '#' ? '<a href="' + escapeHtml(linkUrl) + '" target="_blank" rel="noopener" style="font-size: 12px; background: #e0f2fe; color: #0284c7; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">🔗 원본 링크 방문</a>' : '') +
+          '</div>' +
+
+          '<label style="font-size: 11px; font-weight: bold; color: #555;">카테고리</label>' +
+          '<select id="edit-category-' + ev.id + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
+            '<option value="오늘의퀴즈"' + (cat === '오늘의퀴즈' || cat === 'quiz' ? ' selected' : '') + '>오늘의퀴즈</option>' +
+            '<option value="선착순혜택"' + (cat === '선착순혜택' || cat === 'event' ? ' selected' : '') + '>선착순혜택</option>' +
+            '<option value="앱테크추천"' + (cat === '앱테크추천' || cat === 'referral' ? ' selected' : '') + '>앱테크추천</option>' +
+            '<option value="핫딜"' + (cat === '핫딜' || cat === 'hotdeal' ? ' selected' : '') + '>핫딜</option>' +
+            '<option value="toss"' + (cat === 'toss' ? ' selected' : '') + '>toss</option>' +
+          '</select>' +
+
+          '<label style="font-size: 11px; font-weight: bold; color: #555;">제목</label>' +
+          '<input type="text" id="edit-title-' + ev.id + '" value="' + escapeHtml(ev.title) + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
+
+          '<label style="font-size: 11px; font-weight: bold; color: #555;">강조 혜택</label>' +
+          '<input type="text" id="edit-reward-' + ev.id + '" value="' + escapeHtml(ev.reward) + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
+
+          '<label style="font-size: 11px; font-weight: bold; color: #555;">참여 방법 요약</label>' +
+          '<textarea id="edit-summary-' + ev.id + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; height: 60px; box-sizing: border-box;">' + escapeHtml(ev.summary) + '</textarea>' +
+
+          '<label style="font-size: 11px; font-weight: bold; color: #555;">마감일</label>' +
+          '<input type="date" id="edit-end-date-' + ev.id + '" value="' + endDateVal + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
+
+          '<label style="font-size: 11px; font-weight: bold; color: #555;">링크 (URL)</label>' +
+          '<input type="text" id="edit-link-' + ev.id + '" value="' + escapeHtml(linkUrl) + '" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
+
+          '<div style="display: flex; gap: 8px;">' +
+            '<button onclick="approveOrSaveEvent(\'' + ev.id + '\', \'' + escapeHtml(status) + '\')" style="flex: 2; background: ' + (isPending ? '#16a34a' : '#2563eb') + '; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">' +
+              (isPending ? '✅ 승인 및 게시' : '💾 수정 내용 저장') +
+            '</button>' +
+            '<button onclick="deleteEvent(\'' + ev.id + '\')" style="flex: 1; background: #dc2626; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">' +
+              '🗑️ 삭제' +
+            '</button>' +
+          '</div>';
+
+        container.appendChild(card);
+      });
     }
 
     async function approveOrSaveEvent(eventId, currentStatus) {
@@ -208,7 +261,7 @@
         alert('등록 실패: ' + error.message);
       } else {
         alert('성공적으로 등록되었습니다!');
-        window.scrollTo({ top: 0, behavior: 'smooth' }); // 최상단으로 부드럽게 스크롤 이동
+        window.scrollTo({ top: 0, behavior: 'smooth' }); // 최상단으로 부드럽게 이동
         loadAdminEvents();
         // 입력 폼 초기화
         document.getElementById('manual-title').value = '';
