@@ -31,7 +31,7 @@ jobs:
           NCP_CLIENT_SECRET: ${{ secrets.NCP_CLIENT_SECRET }}
         run: |
           python crawler/main.py
-                - name: Run Naver Quiz Crawler (1단계)
+                
         
       # 👇 이 부분을 아래에 추가해 주세요!
       - name: Run Community Hotdeal Crawler (2단계)
