@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>줍줍타임 관리자 페이지</title>
-  <!-- Supabase CDN 명시적 로드 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body style="font-family: sans-serif; background: #f3f4f6; margin: 0; padding: 20px;">
@@ -53,43 +52,35 @@
     const SUPABASE_URL = 'https://bowszbimobrplpjduvi.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
-    let supabaseClient = null;
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    try {
-      if (window.supabase && window.supabase.createClient) {
-        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      } else {
-        throw new Error("Supabase 라이브러리가 로드되지 않았습니다.");
-      }
-    } catch (e) {
-      document.getElementById('admin-event-container').innerHTML = `<p style="color: red; font-weight: bold;">초기화 에러: ${e.message}</p>`;
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      if (supabaseClient) loadAdminEvents();
-    });
+    window.addEventListener('DOMContentLoaded', loadAdminEvents);
 
     async function loadAdminEvents() {
-      const container = document.getElementById('admin-event-container');
-      
-      try {
-        const { data, error } = await supabaseClient
-          .from('events')
-          .select('*')
-          .in('status', ['pending', 'active'])
-          .order('id', { ascending: false });
+      const container = id => document.getElementById(id);
+      const target = container('admin-event-container');
 
-        if (error) {
-          container.innerHTML = `<p style="color: red; font-weight: bold;">데이터 조회 실패: ${error.message}</p>`;
-          return;
+      try {
+        // Rest API 방식으로 직접 호출하여 CORS 및 SDK 이슈 원천 차단
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/events?status=in.(pending,active)&order=id.desc`, {
+          headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+          }
+        });
+
+        if (!res.ok) {
+          throw new Error(`서버 응답 코드: ${res.status}`);
         }
+
+        const data = await res.json();
 
         if (!data || data.length === 0) {
-          container.innerHTML = '<p style="color: #666;">등록된 이벤트가 없습니다.</p>';
+          target.innerHTML = '<p style="color: #666;">등록된 이벤트가 없습니다.</p>';
           return;
         }
 
-        container.innerHTML = '';
+        target.innerHTML = '';
         data.forEach(ev => {
           const card = document.createElement('div');
           card.style.cssText = "background: #fff; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);";
@@ -126,10 +117,10 @@
               </button>
             </div>
           `;
-          container.appendChild(card);
+          target.appendChild(card);
         });
       } catch (err) {
-        container.innerHTML = `<p style="color: red; font-weight: bold;">렌더링 에러: ${err.message}</p>`;
+        target.innerHTML = `<p style="color: red; font-weight: bold;">통신 에러: ${err.message}</p>`;
       }
     }
 
@@ -146,14 +137,14 @@
         updateData.status = 'active';
       }
 
-      const { error } = await supabaseClient.from('events').update(updateData).eq('id', eventId);
+      const { error } = await supabase.from('events').update(updateData).eq('id', eventId);
       if (error) alert('처리 실패: ' + error.message);
       else { alert('성공적으로 반영되었습니다!'); loadAdminEvents(); }
     }
 
     async function deleteEvent(eventId) {
       if (!confirm('정말 이 이벤트를 삭제하시겠습니까?')) return;
-      const { error } = await supabaseClient.from('events').delete().eq('id', eventId);
+      const { error } = await supabase.from('events').delete().eq('id', eventId);
       if (error) alert('삭제 실패: ' + error.message);
       else { alert('삭제되었습니다.'); loadAdminEvents(); }
     }
@@ -168,7 +159,7 @@
 
       if (!title || !link) { alert('제목과 링크는 필수 입력입니다.'); return; }
 
-      const { error } = await supabaseClient.from('events').insert([{
+      const { error } = await supabase.from('events').insert([{
         category, title, reward, summary, end_date: endDate || null, link, status: 'active'
       }]);
 
