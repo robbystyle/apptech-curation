@@ -51,76 +51,82 @@
   </div>
 
   <script>
-    // 본인의 Supabase 정보로 교체해주세요!
-    const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
-    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const SUPABASE_URL = 'https://bowszbimobrplpjduvi.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz'; // 본인의 publishable key 입력
+
+    // 안전하게 Supabase 클라이언트 초기화
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     window.addEventListener('DOMContentLoaded', loadAdminEvents);
 
     async function loadAdminEvents() {
       const container = document.getElementById('admin-event-container');
-      const { data, error } = await supabase
-        .from('events')
-        .select('*')
-        .in('status', ['pending', 'active'])
-        .order('created_at', { ascending: false });
+      
+      try {
+        const { data, error } = await supabase
+          .from('events')
+          .select('*')
+          .in('status', ['pending', 'active'])
+          .order('id', { ascending: false });
 
-      if (error) {
-        container.innerHTML = `<p style="color: red;">데이터를 불러오지 못했습니다: ${error.message}</p>`;
-        return;
-      }
+        if (error) {
+          container.innerHTML = `<p style="color: red;">데이터를 불러오지 못했습니다: ${error.message}</p>`;
+          return;
+        }
 
-      if (!data || data.length === 0) {
-        container.innerHTML = '<p style="color: #666;">등록된 이벤트가 없습니다.</p>';
-        return;
-      }
+        if (!data || data.length === 0) {
+          container.innerHTML = '<p style="color: #666;">등록된 이벤트가 없습니다.</p>';
+          return;
+        }
 
-      container.innerHTML = '';
-      data.forEach(ev => {
-        const card = document.createElement('div');
-        card.style.cssText = "background: #fff; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);";
-        
-        card.innerHTML = `
-          <div style="font-size: 11px; font-weight: bold; color: #888; margin-bottom: 5px;">현재 상태: [ ${ev.status.toUpperCase()} ]</div>
+        container.innerHTML = '';
+        data.forEach(ev => {
+          const card = document.createElement('div');
+          card.style.cssText = "background: #fff; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);";
           
-          <label style="font-size: 11px; font-weight: bold; color: #555;">카테고리</label>
-          <select id="edit-category-${ev.id}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
-            <option value="quiz" ${ev.category==='quiz'?'selected':''}>🔥 100% 퀴즈·미션</option>
-            <option value="event" ${ev.category==='event'?'selected':''}>🎁 선착순·이벤트</option>
-            <option value="referral" ${ev.category==='referral'?'selected':''}>💰 추천인·CPA</option>
-            <option value="hotdeal" ${ev.category==='hotdeal'?'selected':''}>🛍️ 핫딜·특가</option>
-          </select>
+          card.innerHTML = `
+            <div style="font-size: 11px; font-weight: bold; color: #888; margin-bottom: 5px;">현재 상태: [ ${(ev.status || 'pending').toUpperCase()} ]</div>
+            
+            <label style="font-size: 11px; font-weight: bold; color: #555;">카테고리</label>
+            <select id="edit-category-${ev.id}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
+              <option value="quiz" ${ev.category==='quiz'?'selected':''}>🔥 100% 퀴즈·미션</option>
+              <option value="event" ${ev.category==='event'?'selected':''}>🎁 선착순·이벤트</option>
+              <option value="referral" ${ev.category==='referral'?'selected':''}>💰 추천인·CPA</option>
+              <option value="hotdeal" ${ev.category==='hotdeal'?'selected':''}>🛍️ 핫딜·특가</option>
+            </select>
 
-          <label style="font-size: 11px; font-weight: bold; color: #555;">제목</label>
-          <input type="text" id="edit-title-${ev.id}" value="${ev.title || ''}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
+            <label style="font-size: 11px; font-weight: bold; color: #555;">제목</label>
+            <input type="text" id="edit-title-${ev.id}" value="${ev.title || ''}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
 
-          <label style="font-size: 11px; font-weight: bold; color: #555;">강조 혜택</label>
-          <input type="text" id="edit-reward-${ev.id}" value="${ev.reward || ''}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
+            <label style="font-size: 11px; font-weight: bold; color: #555;">강조 혜택</label>
+            <input type="text" id="edit-reward-${ev.id}" value="${ev.reward || ''}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
 
-          <label style="font-size: 11px; font-weight: bold; color: #555;">참여 방법 요약</label>
-          <textarea id="edit-summary-${ev.id}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; height: 60px;">${ev.summary || ''}</textarea>
+            <label style="font-size: 11px; font-weight: bold; color: #555;">참여 방법 요약</label>
+            <textarea id="edit-summary-${ev.id}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; height: 60px;">${ev.summary || ''}</textarea>
 
-          <label style="font-size: 11px; font-weight: bold; color: #555;">링크</label>
-          <input type="text" id="edit-link-${ev.id}" value="${ev.link || ev.url || ''}" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px;">
+            <label style="font-size: 11px; font-weight: bold; color: #555;">링크</label>
+            <input type="text" id="edit-link-${ev.id}" value="${ev.link || ev.url || ''}" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px;">
 
-          <div style="display: flex; gap: 8px;">
-            <button onclick="approveOrSaveEvent('${ev.id}', '${ev.status}')" style="flex: 2; background: ${ev.status==='pending'?'#16a34a':'#2563eb'}; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
-              ${ev.status==='pending' ? '✅ 승인 및 게시' : '💾 수정 내용 저장'}
-            </button>
-            <button onclick="deleteEvent('${ev.id}')" style="flex: 1; background: #dc2626; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
-              🗑️ 삭제
-            </button>
-          </div>
-        `;
-        container.appendChild(card);
-      });
+            <div style="display: flex; gap: 8px;">
+              <button onclick="approveOrSaveEvent('${ev.id}', '${ev.status}')" style="flex: 2; background: ${ev.status==='pending'?'#16a34a':'#2563eb'}; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
+                ${ev.status==='pending' ? '✅ 승인 및 게시' : '💾 수정 내용 저장'}
+              </button>
+              <button onclick="deleteEvent('${ev.id}')" style="flex: 1; background: #dc2626; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
+                🗑️ 삭제
+              </button>
+            </div>
+          `;
+          container.appendChild(card);
+        });
+      } catch (err) {
+        container.innerHTML = `<p style="color: red;">스크립트 오류 발생: ${err.message}</p>`;
+      }
     }
 
     async function approveOrSaveEvent(eventId, currentStatus) {
       const updateData = {
         category: document.getElementById(`edit-category-${eventId}`).value,
-        title: document.getElementById(`edit-title-${eventId}` ).value,
+        title: document.getElementById(`edit-title-${eventId}`).value,
         reward: document.getElementById(`edit-reward-${eventId}`).value,
         summary: document.getElementById(`edit-summary-${eventId}`).value,
         link: document.getElementById(`edit-link-${eventId}`).value
