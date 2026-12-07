@@ -37,7 +37,7 @@
       <span>⏳ 승인 대기 목록 (<span id="pendingCount">0</span>건)</span>
       <button onclick="logout()" style="font-size:12px; background:none; border:none; color:#747d8c; cursor:pointer;">로그아웃</button>
     </h2>
-    <p style="font-size:12px; color:#747d8c; margin-bottom:14px;">추천인 입력이 필요한 이벤트입니다. 본인 코드나 초대 링크를 넣고 승인하세요.</p>
+    <p style="font-size:12px; color:#747d8c; margin-bottom:14px;">추천인 입력이 필요한 이벤트입니다. 내용과 코드를 검수·수정 후 승인하세요.</p>
     <div id="pendingList">불러오는 중...</div>
   </div>
 
@@ -104,8 +104,11 @@
     list.innerHTML = data.map(item => `
       <div class="pending-card">
         <span class="tag">${item.category} · 추천인 필수</span>
-        <h3 style="font-size:15px; margin-bottom:6px;">${item.title}</h3>
-        <p style="font-size:13px; color:#57606f; margin-bottom:10px;">${item.summary || ''}</p>
+        <input type="text" id="title-${item.id}" value="${item.title}" style="font-weight:bold; margin-bottom:6px;" placeholder="제목 수정">
+        
+        <!-- 💡 요약 설명도 직접 수정할 수 있도록 텍스트에어로 변경 -->
+        <textarea id="summary-${item.id}" rows="2" placeholder="요약 설명 수정">${item.summary || ''}</textarea>
+        
         <input type="text" id="code-${item.id}" placeholder="내 추천인 코드 입력 (예: CHERRY77)" value="${item.referral_code || ''}">
         <input type="url" id="url-${item.id}" placeholder="내 초대 링크로 수정" value="${item.url}">
         <div class="row">
@@ -117,13 +120,21 @@
   }
 
   async function approveEvent(id) {
+    const title = document.getElementById(`title-${id}`).value.trim();
+    const summary = document.getElementById(`summary-${id}`).value.trim();
     const code = document.getElementById(`code-${id}`).value.trim();
     const url = document.getElementById(`url-${id}`).value.trim();
-    if (!url) return alert('이동 링크는 필수입니다.');
+    if (!title || !url) return alert('제목과 이동 링크는 필수입니다.');
 
     const { error } = await db
       .from('events')
-      .update({ referral_code: code, url: url, status: 'published' })
+      .update({ 
+        title: title, 
+        summary: summary, 
+        referral_code: code, 
+        url: url, 
+        status: 'published' // 또는 'active' (기존 status 규칙에 맞게 셋팅)
+      })
       .eq('id', id);
 
     if (error) alert('승인 오류: ' + error.message);
