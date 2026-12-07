@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>줍줍타임 관리자 페이지</title>
-  <script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body style="font-family: sans-serif; background: #f3f4f6; margin: 0; padding: 20px; padding-bottom: 80px;">
 
@@ -81,7 +81,7 @@
   </button>
 
   <script>
-    const SUPABASE_URL = '[https://bowszbimobrplpjjduvi.supabase.co](https://bowszbimobrplpjjduvi.supabase.co)';
+    const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -100,24 +100,35 @@
 
     async function loadAdminEvents() {
       const container = document.getElementById('admin-event-container');
-      container.innerHTML = '<p style="color: #2563eb; font-weight: bold;">🔄 Supabase에서 데이터 불러오는 중...</p>';
+      container.innerHTML = '<p style="color: #2563eb; font-weight: bold;">🔄 데이터 로딩 시도 중...</p>';
 
       try {
+        if (!window.supabase) {
+          container.innerHTML = '<div style="background: #ffe6e6; color: #dc2626; padding: 15px; border-radius: 8px;">❌ Supabase 라이브러리(CDN) 로드 실패! 인터넷 연결을 확인하세요.</div>';
+          return;
+        }
+
         const { data, error } = await db
           .from('events')
           .select('*')
           .order('created_at', { ascending: false });
 
         if (error) {
-          container.innerHTML = '<div style="background: #ffe6e6; color: #dc2626; padding: 15px; border-radius: 8px; font-weight: bold;">❌ 불러오기 에러: ' + escapeHtml(error.message) + '</div>';
+          container.innerHTML = '<div style="background: #ffe6e6; color: #dc2626; padding: 15px; border-radius: 8px;">❌ DB 에러 발생: ' + escapeHtml(error.message) + '</div>';
           return;
         }
 
         allEvents = data || [];
+        
+        if (allEvents.length === 0) {
+          container.innerHTML = '<div style="background: #e0f2fe; color: #0369a1; padding: 15px; border-radius: 8px; font-weight: bold;">ℹ️ 테이블(events)에 데이터가 0개입니다. (크롤러가 적재한 데이터를 확인해주세요.)</div>';
+          return;
+        }
+
         filterEvents();
 
       } catch (err) {
-        container.innerHTML = '<div style="background: #ffe6e6; color: #dc2626; padding: 15px; border-radius: 8px; font-weight: bold;">❌ 코드 실행 에러: ' + escapeHtml(err.message) + '</div>';
+        container.innerHTML = '<div style="background: #ffe6e6; color: #dc2626; padding: 15px; border-radius: 8px;">❌ 치명적 실행 에러: ' + escapeHtml(err.message) + '</div>';
       }
     }
 
@@ -132,10 +143,9 @@
       if (selectedCat !== '전체') {
         filtered = filtered.filter(function(ev) {
           const cat = ev.category || '';
-          // 구버전 영문 카테고리(quiz, event 등)와 신규 한글 카테고리 호환 매핑
-          if (selectedCat === '100%즉시지급') return cat === '100%즉시지급' || cat === 'event' || cat === '선착순혜택';
-          if (selectedCat === '퀴즈·미션정답') return cat === '퀴즈·미션정답' || cat === 'quiz' || cat === '오늘의퀴즈';
-          if (selectedCat === '추첨이벤트') return cat === '추첨이벤트';
+          if (selectedCat === '100%즉시지급') return cat === '100%즉시지급' || cat === 'event' || cat === '선착순혜택' || cat === '100%지급';
+          if (selectedCat === '퀴즈·미션정답') return cat === '퀴즈·미션정답' || cat === 'quiz' || cat === '오늘의퀴즈' || cat === '퀴즈';
+          if (selectedCat === '추첨이벤트') return cat === '추첨이벤트' || cat === 'event';
           if (selectedCat === '특가핫딜') return cat === '특가핫딜' || cat === 'hotdeal' || cat === '핫딜';
           return cat === selectedCat;
         });
@@ -151,7 +161,7 @@
       countBadge.innerText = '검색 결과: ' + filtered.length + '개';
 
       if (filtered.length === 0) {
-        container.innerHTML = '<p style="color: #666; font-weight: bold; text-align: center; padding: 20px;">조건에 일치하는 이벤트가 없습니다.</p>';
+        container.innerHTML = '<p style="color: #666; font-weight: bold; text-align: center; padding: 20px;">조건에 일치하는 이벤트가 없습니다. (총 수집 데이터: ' + allEvents.length + '개)</p>';
         return;
       }
 
@@ -174,8 +184,8 @@
 
           '<label style="font-size: 11px; font-weight: bold; color: #555;">카테고리</label>' +
           '<select id="edit-category-' + ev.id + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
-            '<option value="100%즉시지급"' + (cat === '100%즉시지급' || cat === 'event' || cat === '선착순혜택' ? ' selected' : '') + '>100%즉시지급</option>' +
-            '<option value="퀴즈·미션정답"' + (cat === '퀴즈·미션정답' || cat === 'quiz' || cat === '오늘의퀴즈' ? ' selected' : '') + '>퀴즈·미션정답</option>' +
+            '<option value="100%즉시지급"' + (cat === '100%즉시지급' || cat === 'event' || cat === '선착순혜택' || cat === '100%지급' ? ' selected' : '') + '>100%즉시지급</option>' +
+            '<option value="퀴즈·미션정답"' + (cat === '퀴즈·미션정답' || cat === 'quiz' || cat === '오늘의퀴즈' || cat === '퀴즈' ? ' selected' : '') + '>퀴즈·미션정답</option>' +
             '<option value="추첨이벤트"' + (cat === '추첨이벤트' ? ' selected' : '') + '>추첨이벤트</option>' +
             '<option value="특가핫딜"' + (cat === '특가핫딜' || cat === 'hotdeal' || cat === '핫딜' ? ' selected' : '') + '>특가핫딜</option>' +
           '</select>' +
