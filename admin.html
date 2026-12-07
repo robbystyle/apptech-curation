@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>줍줍타임 관리자 페이지</title>
+  <!-- Supabase CDN 명시적 로드 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body style="font-family: sans-serif; background: #f3f4f6; margin: 0; padding: 20px;">
 
-  <!-- 상단 고정 퀵 네비게이션 -->
   <div style="position: sticky; top: 0; background: white; padding: 12px 20px; z-index: 100; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
     <h2 style="margin: 0; font-size: 18px;">🛠️ 줍줍타임 관리자</h2>
     <a href="#manual-register-section" style="background: #2563eb; color: white; padding: 8px 14px; border-radius: 6px; text-decoration: none; font-size: 14px; font-weight: bold;">
@@ -20,10 +20,9 @@
 
     <h3>📋 이벤트 관리 및 승인 대기 목록</h3>
     <div id="admin-event-container">
-      <p>불러오는 중...</p>
+      <p style="color: #555; font-weight: bold;">데이터를 가져오는 중입니다...</p>
     </div>
 
-    <!-- 새 이벤트 직접 수동 등록 섹션 -->
     <div id="manual-register-section" style="margin-top: 40px; padding-top: 20px; border-top: 2px dashed #ccc;">
       <h3>✍️ 새 이벤트 직접 등록 (즉시 게시)</h3>
       <div style="background: #ffffff; padding: 20px; border-radius: 8px; border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
@@ -52,25 +51,36 @@
 
   <script>
     const SUPABASE_URL = 'https://bowszbimobrplpjduvi.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz'; // 본인의 publishable key 입력
+    const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
-    // 안전하게 Supabase 클라이언트 초기화
-    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    let supabaseClient = null;
 
-    window.addEventListener('DOMContentLoaded', loadAdminEvents);
+    try {
+      if (window.supabase && window.supabase.createClient) {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      } else {
+        throw new Error("Supabase 라이브러리가 로드되지 않았습니다.");
+      }
+    } catch (e) {
+      document.getElementById('admin-event-container').innerHTML = `<p style="color: red; font-weight: bold;">초기화 에러: ${e.message}</p>`;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (supabaseClient) loadAdminEvents();
+    });
 
     async function loadAdminEvents() {
       const container = document.getElementById('admin-event-container');
       
       try {
-        const { data, error } = await supabase
+        const { data, error } = await supabaseClient
           .from('events')
           .select('*')
           .in('status', ['pending', 'active'])
           .order('id', { ascending: false });
 
         if (error) {
-          container.innerHTML = `<p style="color: red;">데이터를 불러오지 못했습니다: ${error.message}</p>`;
+          container.innerHTML = `<p style="color: red; font-weight: bold;">데이터 조회 실패: ${error.message}</p>`;
           return;
         }
 
@@ -119,7 +129,7 @@
           container.appendChild(card);
         });
       } catch (err) {
-        container.innerHTML = `<p style="color: red;">스크립트 오류 발생: ${err.message}</p>`;
+        container.innerHTML = `<p style="color: red; font-weight: bold;">렌더링 에러: ${err.message}</p>`;
       }
     }
 
@@ -136,14 +146,14 @@
         updateData.status = 'active';
       }
 
-      const { error } = await supabase.from('events').update(updateData).eq('id', eventId);
+      const { error } = await supabaseClient.from('events').update(updateData).eq('id', eventId);
       if (error) alert('처리 실패: ' + error.message);
       else { alert('성공적으로 반영되었습니다!'); loadAdminEvents(); }
     }
 
     async function deleteEvent(eventId) {
       if (!confirm('정말 이 이벤트를 삭제하시겠습니까?')) return;
-      const { error } = await supabase.from('events').delete().eq('id', eventId);
+      const { error } = await supabaseClient.from('events').delete().eq('id', eventId);
       if (error) alert('삭제 실패: ' + error.message);
       else { alert('삭제되었습니다.'); loadAdminEvents(); }
     }
@@ -158,7 +168,7 @@
 
       if (!title || !link) { alert('제목과 링크는 필수 입력입니다.'); return; }
 
-      const { error } = await supabase.from('events').insert([{
+      const { error } = await supabaseClient.from('events').insert([{
         category, title, reward, summary, end_date: endDate || null, link, status: 'active'
       }]);
 
