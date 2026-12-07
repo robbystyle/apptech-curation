@@ -110,19 +110,25 @@ def main():
     scraped_items = fetch_naver_api_hub()
     new_count = 0
 
-    for item in scraped_items:
+        for item in scraped_items:
+        # 1차: source_id 중복 검사
         existing = supabase.table("events").select("id").eq("source_id", item["source_id"]).execute()
         if existing.data:
             continue
 
         parsed = clean_and_summarize(item["raw_title"], item["raw_content"])
-        
-        # 👈 핵심: 정부 지원금 뉴스나 낚시글은 여기서 완전히 차단됨
-        if not parsed.get("is_valid", False):
-            time.sleep(4)
+        if not parsed or not parsed.get("is_valid", False):
+            time.sleep(2)
             continue
 
         clean_title = parsed.get("title", item["raw_title"])
+        
+        # 🌟 2차 핵심: 이미 DB에 똑같은 제목의 퀴즈가 등록되어 있다면 중복 등록 방지!
+        title_check = supabase.table("events").select("id").eq("title", clean_title).execute()
+        if title_check.data:
+            print(f"⏩ 이미 등록된 중복 퀴즈 스킵: {clean_title}")
+            continue
+
         official_url = get_official_app_url(clean_title)
 
         row_data = {
@@ -137,9 +143,10 @@ def main():
         }
 
         supabase.table("events").insert(row_data).execute()
-        print(f"✅ 알짜 퀴즈 등록: {clean_title} -> {official_url}")
+        print(f"✅ 알짜 퀴즈 등록: {clean_title}")
         new_count += 1
         time.sleep(4)
+
 
     print(f"🎉 완료! {new_count}개의 순수 퀴즈 혜택이 반영되었습니다.")
 
