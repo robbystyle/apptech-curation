@@ -18,8 +18,8 @@
   <div style="max-width: 600px; margin: 20px auto;">
 
     <h3>📋 이벤트 관리 및 승인 대기 목록</h3>
-    <div id="admin-event-container">
-      <p style="color: #555; font-weight: bold;">데이터를 불러오는 중입니다...</p>
+    <div id="admin-event-container" style="background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd;">
+      <p style="color: #555; font-weight: bold;">초기화 중...</p>
     </div>
 
     <div id="manual-register-section" style="margin-top: 40px; padding-top: 20px; border-top: 2px dashed #ccc;">
@@ -35,11 +35,11 @@
           <option value="toss">toss</option>
         </select>
 
-        <input type="text" id="manual-title" placeholder="제목 (예: [100%지급] OO페이 신규가입)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px;">
-        <input type="text" id="manual-reward" placeholder="강조 혜택 (예: 5,000P 즉시 적립)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px;">
-        <textarea id="manual-summary" placeholder="참여 방법 요약" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; height: 80px;"></textarea>
+        <input type="text" id="manual-title" placeholder="제목" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px;">
+        <input type="text" id="manual-reward" placeholder="강조 혜택" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px;">
+        <textarea id="manual-summary" placeholder="요약" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; height: 80px;"></textarea>
         <input type="date" id="manual-end-date" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px;">
-        <input type="text" id="manual-link" placeholder="이벤트/초대 링크 (https://...)" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #d1d5db; border-radius: 6px;">
+        <input type="text" id="manual-link" placeholder="링크 (https://...)" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #d1d5db; border-radius: 6px;">
         
         <button onclick="submitManualEvent()" style="width: 100%; background: #1f2937; color: white; padding: 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">
           즉시 게시하기
@@ -53,108 +53,80 @@
     const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
-    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // Supabase 객체 생성 테스트
+    let supabase;
+    try {
+      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    } catch (e) {
+      document.getElementById('admin-event-container').innerHTML = `<p style="color:red; font-weight:bold;">Supabase 초기화 실패: ${e.message}</p>`;
+    }
 
-    window.addEventListener('DOMContentLoaded', loadAdminEvents);
+    // 페이지 로드 시 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      loadAdminEvents();
+    });
 
     async function loadAdminEvents() {
       const container = document.getElementById('admin-event-container');
+      container.innerHTML = '<p style="color: blue; font-weight: bold;">🔄 Supabase 서버에 데이터 요청 중...</p>';
       
       try {
-        container.innerHTML = '<p style="color: blue; font-weight: bold;">🔄 Supabase에서 데이터 불러오는 중...</p>';
-        
         const { data, error } = await supabase
           .from('events')
           .select('*')
           .order('created_at', { ascending: false });
 
         if (error) {
-          container.innerHTML = `<div style="background: #ffe6e6; color: red; padding: 15px; border-radius: 8px; font-weight: bold;">
-            ❌ Supabase 에러 발생!<br>
-            메시지: ${error.message}
+          container.innerHTML = `<div style="background: #ffe6e6; color: red; padding: 10px; border-radius: 6px; font-weight: bold;">
+            ❌ 데이터베이스 에러!<br>메시지: ${error.message}
           </div>`;
           return;
         }
 
         if (!data || data.length === 0) {
-          container.innerHTML = '<p style="color: #666; font-weight: bold;">⚠️ 테이블에 등록된 이벤트가 없습니다.</p>';
+          container.innerHTML = '<p style="color: #666; font-weight: bold;">⚠️ events 테이블에 데이터가 전혀 없습니다.</p>';
           return;
         }
 
-        container.innerHTML = '';
+        container.innerHTML = `<p style="color: green; font-weight: bold; margin-bottom: 10px;">✅ 총 ${data.length개의 데이터 로드 성공!</p>`;
+        
         data.forEach(ev => {
           const card = document.createElement('div');
-          card.style.cssText = "background: #fff; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);";
+          card.style.cssText = "background: #f8f9fa; border: 1px solid #ccc; padding: 12px; margin-bottom: 10px; border-radius: 6px;";
           
           const currentStatus = ev.status || 'pending';
 
           card.innerHTML = `
-            <div style="font-size: 11px; font-weight: bold; color: ${currentStatus==='pending'?'#d97706':'#16a34a'}; margin-bottom: 5px;">
-              현재 상태: [ ${currentStatus.toUpperCase()} ]
+            <div style="font-size: 11px; font-weight: bold; color: ${currentStatus==='pending'?'#d97706':'#16a34a'}; margin-bottom: 4px;">
+              상태: [ ${currentStatus.toUpperCase()} ]
             </div>
-            
-            <label style="font-size: 11px; font-weight: bold; color: #555;">카테고리</label>
-            <select id="edit-category-${ev.id}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
-              <option value="오늘의퀴즈" ${ev.category==='오늘의퀴즈'||ev.category==='quiz'?'selected':''}>오늘의퀴즈</option>
-              <option value="선착순혜택" ${ev.category==='선착순혜택'||ev.category==='event'?'selected':''}>선착순혜택</option>
-              <option value="앱테크추천" ${ev.category==='앱테크추천'||ev.category==='referral'?'selected':''}>앱테크추천</option>
-              <option value="핫딜" ${ev.category==='핫딜'||ev.category==='hotdeal'?'selected':''}>핫딜</option>
-              <option value="toss" ${ev.category==='toss'?'selected':''}>toss</option>
-            </select>
-
-            <label style="font-size: 11px; font-weight: bold; color: #555;">제목</label>
-            <input type="text" id="edit-title-${ev.id}" value="${ev.title || ''}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
-
-            <label style="font-size: 11px; font-weight: bold; color: #555;">강조 혜택</label>
-            <input type="text" id="edit-reward-${ev.id}" value="${ev.reward || ''}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
-
-            <label style="font-size: 11px; font-weight: bold; color: #555;">참여 방법 요약</label>
-            <textarea id="edit-summary-${ev.id}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; height: 60px;">${ev.summary || ''}</textarea>
-
-            <label style="font-size: 11px; font-weight: bold; color: #555;">링크 (URL)</label>
-            <input type="text" id="edit-link-${ev.id}" value="${ev.url || ev.link || ''}" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px;">
-
-            <div style="display: flex; gap: 8px;">
-              <button onclick="approveOrSaveEvent('${ev.id}', '${currentStatus}')" style="flex: 2; background: ${currentStatus==='pending'?'#16a34a':'#2563eb'}; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
-                ${currentStatus==='pending' ? '✅ 승인 및 게시 (active로 전환)' : '💾 수정 내용 저장'}
-              </button>
-              <button onclick="deleteEvent('${ev.id}')" style="flex: 1; background: #dc2626; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
-                🗑️ 삭제
-              </button>
-            </div>
+            <div style="font-weight: bold; font-size: 14px; margin-bottom: 6px;">${ev.title || '제목 없음'}</div>
+            <input type="text" id="edit-title-${ev.id}" value="${ev.title || ''}" style="width: 100%; padding: 6px; margin-bottom: 6px; border: 1px solid #ccc; border-radius: 4px;">
+            <input type="text" id="edit-link-${ev.id}" value="${ev.url || ev.link || ''}" style="width: 100%; padding: 6px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
+            <button onclick="approveEvent('${ev.id}', '${currentStatus}')" style="background: #16a34a; color: white; padding: 8px 12px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
+              ${currentStatus==='pending' ? '✅ 승인 및 게시' : '💾 저장'}
+            </button>
           `;
           container.appendChild(card);
         });
+
       } catch (err) {
-        container.innerHTML = `<div style="background: #ffe6e6; color: red; padding: 15px; border-radius: 8px; font-weight: bold;">
-          ❌ 코드 실행 에러!<br>${err.message}
+        container.innerHTML = `<div style="background: #ffe6e6; color: red; padding: 10px; border-radius: 6px; font-weight: bold;">
+          ❌ 자바스크립트 치명적 예외 발생!<br>내용: ${err.message}
         </div>`;
       }
     }
 
-    async function approveOrSaveEvent(eventId, currentStatus) {
+    async function approveEvent(eventId, currentStatus) {
       const updateData = {
-        category: document.getElementById(`edit-category-${eventId}`).value,
         title: document.getElementById(`edit-title-${eventId}`).value,
-        reward: document.getElementById(`edit-reward-${eventId}`).value,
-        summary: document.getElementById(`edit-summary-${eventId}`).value,
-        url: document.getElementById(`edit-link-${eventId}`).value
+        url: document.getElementById(`edit-link-${eventId}` ).value
       };
-
-      if (currentStatus === 'pending') {
-        updateData.status = 'active';
-      }
+      if (currentStatus === 'pending') updateData.status = 'active';
 
       const { error } = await supabase.from('events').update(updateData).eq('id', eventId);
-      if (error) alert('처리 실패: ' + error.message);
-      else { alert('성공적으로 반영되었습니다!'); loadAdminEvents(); }
-    }
-
-    async function deleteEvent(eventId) {
-      if (!confirm('정말 이 이벤트를 삭제하시겠습니까?')) return;
-      const { error } = await supabase.from('events').delete().eq('id', eventId);
-      if (error) alert('삭제 실패: ' + error.message);
-      else { alert('삭제되었습니다.'); loadAdminEvents(); }
+      if (error) alert('실패: ' + error.message);
+      else { alert('반영되었습니다!'); loadAdminEvents(); }
     }
 
     async function submitManualEvent() {
