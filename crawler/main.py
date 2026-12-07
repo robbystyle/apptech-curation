@@ -4,9 +4,9 @@ from datetime import datetime
 from google import genai
 from supabase import create_client, Client
 
-# 환경 변수 설정
+# 환경 변수 설정 (SUPABASE_KEY 또는 SUPABASE_ANON_KEY 중 무엇이든 자동 인식)
 SUPABASE_URL = os.environ.get("SUPABASE_URL")
-SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
+SUPABASE_KEY = os.environ.get("SUPABASE_KEY") or os.environ.get("SUPABASE_ANON_KEY")
 NAVER_CLIENT_ID = os.environ.get("NAVER_CLIENT_ID")
 NAVER_CLIENT_SECRET = os.environ.get("NAVER_CLIENT_SECRET")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
