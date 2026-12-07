@@ -15,9 +15,17 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 def fetch_community_via_api():
-    """네이버 API HUB를 통해 추천인, 앱테크 이벤트, 핫딜 정보 수집"""
+    """추천인, 신규 가입 이벤트, 페이백 혜택 글 수집을 위한 확장된 키워드 검색"""
     items = []
-    queries = ["앱테크 추천인 코드", "신규가입 이벤트 혜택", "돈버는앱 추천인", "토스 추천인 이벤트"]
+    queries = [
+        "앱테크 추천인", 
+        "토스 초대 코드 혜택", 
+        "신규 가입 이벤트 돈", 
+        "페이백 이벤트 참여", 
+        "출석체크 추천인 코드",
+        "캐시워크 친구초대",
+        "계좌 개설 이벤트 현금"
+    ]
     
     headers = {
         "X-Ncp-Apigw-Api-Key-Id": NCP_CLIENT_ID,
@@ -25,7 +33,7 @@ def fetch_community_via_api():
     }
     
     for query in queries:
-        url = f"https://naverapihub.apigw.ntruss.com/search/v1/blog?query={requests.utils.quote(query)}&display=5&sort=date"
+        url = f"https://naverapihub.apigw.ntruss.com/search/v1/blog?query={requests.utils.quote(query)}&display=3&sort=date"
         try:
             res = requests.get(url, headers=headers, timeout=10)
             if res.status_code == 200:
@@ -46,18 +54,18 @@ def fetch_community_via_api():
 
 def analyze_post(title: str, content: str, post_url: str):
     prompt = f"""
-    다음 블로그 내용을 분석해 실제 금전적 혜택이나 추천인 코드가 있는 앱테크/이벤트인지 판별하고 JSON으로 응답하세요.
+    다음 블로그 내용을 분석해 실제 금전적 혜택이나 추천인 코드가 있는 앱테크/이벤트인지 판별하고 JSON으로만 응답하세요.
     제목: {title}
     요약내용: {content}
     원본링크: {post_url}
     
     규칙:
-    - is_valid: 확실한 앱테크 가입 혜택, 추천인 이벤트, 핫딜 정보면 true. 단순 뉴스나 무관한 글은 false.
+    - is_valid: 확실한 앱테크 가입 혜택, 추천인 이벤트, 현금 지급/페이백 정보면 true. 단순 뉴스나 무관한 글은 false.
     - title: 혜택 중심의 깔끔한 제목 (25자 이내)
     - summary: 참여 방법 및 혜택 요약 (2줄 이내)
     - category: '앱테크추천', '선착순혜택', '핫딜' 중 택1
-    - reward: 예상 혜택 (예: '5,000원 지급', '포인트 적립')
-    - referral_code: 본문에 추천인 코드나 초대 코드가 있으면 해당 코드 추출. 없으면 null.
+    - reward: 예상 혜택 (예: '5,000원 지급', '현금 1만원', '포인트 적립')
+    - referral_code: 본문에 추천인 코드나 초대 코드가 있으면 해당 코드 문자열만 정확히 추출. 없으면 null.
     - target_url: 원본링크({post_url})
     """
     try:
@@ -77,7 +85,7 @@ def analyze_post(title: str, content: str, post_url: str):
 
 def main():
     print("🚀 2단계: 추천인 및 핫딜 크롤러 시작...")
-    posts = fetch_community_posts_via_api() if 'fetch_community_posts_via_api' in globals() else fetch_community_via_api()
+    posts = fetch_community_via_api()
     new_count = 0
 
     for item in posts:
