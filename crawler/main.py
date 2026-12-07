@@ -71,14 +71,15 @@ def fetch_naver_api_hub():
 
 def clean_and_summarize(title: str, content: str):
     prompt = f"""
-    다음 블로그 검색 결과 내용을 분석해 '순수 앱테크 퀴즈 정답'인지 엄격하게 판별하고 JSON으로만 응답하세요.
+    다음 블로그 검색 결과에서 '실제 퀴즈의 구체적인 정답(O, X, 숫자, 단어 등)'을 추출할 수 있는지 엄격히 판별하고 JSON으로만 응답하세요.
     제목: {title}
     요약내용: {content}
     
     규칙:
-    - is_valid: 정부 지원금 뉴스, 단순 경제 정책, 주식 시황, 낚시성 제목 글은 무조건 false. 오직 토스/캐시워크/신한쏠 등 앱 퀴즈의 '실제 정답'이나 '참여 힌트'가 포함된 확실한 퀴즈 글만 true.
-    - title: 앱 이름과 퀴즈명 (예: "토스 행운퀴즈 실시간 정답", 25자 이내)
-    - summary: 요약내용에 있는 퀴즈 정답을 최우선으로 적고 참여 방법을 2줄 이내로 요약 (예: "정답: OOO / 앱에 접속해 정답을 입력하세요!")
+    - is_valid: 요약내용 안에 퀴즈의 '구체적인 정답(예: O, X, 1번, 특정 단어/숫자)'이 명확히 적혀 있을 때만 true. 
+      ⚠️ 절대 주의: 정답을 찾을 수 없어서 "본문 참조", "통합본 확인", "힌트 확인", "앱에서 확인하세요" 등으로 적어야 하는 글은 무조건 false로 처리할 것!
+    - title: 앱 이름과 퀴즈명 (예: "신한 슈퍼SOL 출석퀴즈 정답", 25자 이내)
+    - summary: 추출한 구체적인 정답을 맨 앞에 명시하고 참여 안내 작성 (예: "정답: X / 신한 슈퍼SOL 앱에 접속해 정답을 입력하세요!")
     - category: '오늘의퀴즈'
     - reward: 예상 혜택 (예: '랜덤 포인트', '캐시')
     """
@@ -97,6 +98,7 @@ def clean_and_summarize(title: str, content: str):
     except Exception as e:
         print(f"Gemini AI 요약 에러: {e}")
         return {"is_valid": False}
+
 
 def main():
     print("🚀 실시간 앱테크 수집 및 정제 시작...")
