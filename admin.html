@@ -20,7 +20,10 @@
 
     <!-- 🔎 필터 섹션 -->
     <div style="background: #ffffff; padding: 15px; border-radius: 8px; border: 1px solid #e5e7eb; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-      <h4 style="margin: 0 0 10px 0; font-size: 14px; color: #374151;">🔎 이벤트 필터 검색</h4>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h4 style="margin: 0; font-size: 14px; color: #374151;">🔎 이벤트 필터 검색</h4>
+        <span id="filter-count" style="font-size: 12px; font-weight: bold; color: #2563eb;">검색 결과: 0개</span>
+      </div>
       <div style="display: flex; gap: 8px;">
         <select id="filter-category" onchange="filterEvents()" style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px;">
           <option value="전체">카테고리: 전체</option>
@@ -120,11 +123,11 @@
       }
     }
 
-    // 한글/영문 카테고리 상호 호환 매칭 필터 함수
     function filterEvents() {
       const selectedCat = document.getElementById('filter-category').value;
       const selectedStatus = document.getElementById('filter-status').value;
       const container = document.getElementById('admin-event-container');
+      const countBadge = document.getElementById('filter-count');
 
       let filtered = allEvents;
 
@@ -146,6 +149,9 @@
           return st === selectedStatus;
         });
       }
+
+      // 검색 결과 개수 갱신
+      countBadge.innerText = '검색 결과: ' + filtered.length + '개';
 
       if (filtered.length === 0) {
         container.innerHTML = '<p style="color: #666; font-weight: bold; text-align: center; padding: 20px;">조건에 일치하는 이벤트가 없습니다.</p>';
