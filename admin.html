@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>줍줍타임 관리자 페이지</title>
+  <!-- 안정적인 Supabase CDN 버전 사용 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body style="font-family: sans-serif; background: #f3f4f6; margin: 0; padding: 20px;">
@@ -19,7 +20,7 @@
 
     <h3>📋 이벤트 관리 및 승인 대기 목록</h3>
     <div id="admin-event-container" style="background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd;">
-      <p style="color: #555; font-weight: bold;">초기화 중...</p>
+      <p style="color: #555; font-weight: bold;">페이지 준비 중...</p>
     </div>
 
     <div id="manual-register-section" style="margin-top: 40px; padding-top: 20px; border-top: 2px dashed #ccc;">
@@ -50,25 +51,33 @@
   </div>
 
   <script>
+    // 스크립트 실행 여부 즉시 확인용
+    const container = document.getElementById('admin-event-container');
+    container.innerHTML = '<p style="color: purple; font-weight: bold;">🚀 자바스크립트 실행 시작됨...</p>';
+
     const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
-    // Supabase 객체 생성 테스트
     let supabase;
     try {
-      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      if (window.supabase && window.supabase.createClient) {
+        supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      } else {
+        throw new Error("Supabase 라이브러리를 불러오지 못했습니다.");
+      }
     } catch (e) {
-      document.getElementById('admin-event-container').innerHTML = `<p style="color:red; font-weight:bold;">Supabase 초기화 실패: ${e.message}</p>`;
+      container.innerHTML = `<p style="color: red; font-weight: bold;">❌ 초기화 에러: ${e.message}</p>`;
     }
 
-    // 페이지 로드 시 실행
-    window.addEventListener('DOMContentLoaded', () => {
-      loadAdminEvents();
-    });
+    // 페이지가 완전히 로드된 후 실행
+    window.onload = function() {
+      if (supabase) {
+        loadAdminEvents();
+      }
+    };
 
     async function loadAdminEvents() {
-      const container = document.getElementById('admin-event-container');
-      container.innerHTML = '<p style="color: blue; font-weight: bold;">🔄 Supabase 서버에 데이터 요청 중...</p>';
+      container.innerHTML = '<p style="color: blue; font-weight: bold;">🔄 Supabase에서 데이터 조회 중...</p>';
       
       try {
         const { data, error } = await supabase
@@ -84,11 +93,11 @@
         }
 
         if (!data || data.length === 0) {
-          container.innerHTML = '<p style="color: #666; font-weight: bold;">⚠️ events 테이블에 데이터가 전혀 없습니다.</p>';
+          container.innerHTML = '<p style="color: #666; font-weight: bold;">⚠️ 등록된 이벤트가 없습니다.</p>';
           return;
         }
 
-        container.innerHTML = `<p style="color: green; font-weight: bold; margin-bottom: 10px;">✅ 총 ${data.length개의 데이터 로드 성공!</p>`;
+        container.innerHTML = `<p style="color: green; font-weight: bold; margin-bottom: 10px;">✅ 총 ${data.length}개 로드 성공!</p>`;
         
         data.forEach(ev => {
           const card = document.createElement('div');
@@ -110,9 +119,9 @@
           container.appendChild(card);
         });
 
-      } catch (err) {
+      } `catch` (err) {
         container.innerHTML = `<div style="background: #ffe6e6; color: red; padding: 10px; border-radius: 6px; font-weight: bold;">
-          ❌ 자바스크립트 치명적 예외 발생!<br>내용: ${err.message}
+          ❌ 예외 발생: ${err.message}
         </div>`;
       }
     }
@@ -120,7 +129,7 @@
     async function approveEvent(eventId, currentStatus) {
       const updateData = {
         title: document.getElementById(`edit-title-${eventId}`).value,
-        url: document.getElementById(`edit-link-${eventId}` ).value
+        url: document.getElementById(`edit-link-${eventId}`).value
       };
       if (currentStatus === 'pending') updateData.status = 'active';
 
