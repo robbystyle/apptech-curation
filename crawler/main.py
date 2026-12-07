@@ -2,7 +2,6 @@ import os
 import json
 import time
 import requests
-from datetime import datetime, timedelta, timezone
 from google import genai
 from supabase import create_client, Client
 
@@ -15,73 +14,64 @@ NCP_CLIENT_SECRET = os.environ.get("NCP_CLIENT_SECRET")
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-def cleanup_old_events():
-    """24시간 지난 오래된 게시물 자동 정리"""
-    try:
-        cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
-        supabase.table("events").delete().lt("created_at", cutoff).execute()
-        print("🧹 24시간 지난 오래된 게시물 정리 완료")
-    except Exception as e:
-        print(f"정리 오류: {e}")
-
-def get_official_app_url(title: str) -> str:
-    """글 제목에 포함된 앱 이름을 인식해 공식 앱/사이트로 연결"""
-    if "토ส" in title:
-        return "https://toss.im"
-    elif "캐시워크" in title:
-        return "https://www.cashwalk.com"
-    elif "신한" in title or "쏠퀴즈" in title:
-        return "https://www.shinhan.com"
-    elif "카카오뱅크" in title or "카뱅" in title:
-        return "https://www.kakaobank.com"
-    elif "KB" in title or "국민" in title or "스타퀴즈" in title:
-        return "https://www.kbstar.com"
-    elif "비트버니" in title:
-        return "https://bitbunny.io"
-    return "https://m.naver.com"
-
-def fetch_naver_api_hub():
+def fetch_community_via_api():
+    """네이버 API HUB를 통해 추천인, 신규가입 혜택 이벤트 글 수집"""
     items = []
-    queries = ["토스 행운퀴즈 정답", "캐시워크 돈버는퀴즈 정답", "신한 쏠퀴즈 정답", "비트버니 오늘의 퀴즈 정답"]
+    queries = [
+        "앱테크 추천인", 
+        "토스 초대코드", 
+        "신규가입 이벤트", 
+        "친구초대 이벤트",
+        "캐시워크 추천"
+    ]
     
     headers = {
-        "X-Ncp-Apigw-Api-Key-Id": NCP_CLIENT_ID,
-        "X-Ncp-Apigw-Api-Key": NCP_CLIENT_SECRET
+        "X-NCP-APIGW-API-KEY-ID": NCP_CLIENT_ID,
+        "X-NCP-APIGW-API-KEY": NCP_CLIENT_SECRET
     }
     
     for query in queries:
-        url = f"https://naverapihub.apigw.ntruss.com/search/v1/blog?query={requests.utils.quote(query)}&display=2&sort=date"
+        url = f"https://naverapihub.apigw.ntruss.com/search/v1/blog?query={requests.utils.quote(query)}&display=3&sort=date"
         try:
             res = requests.get(url, headers=headers, timeout=10)
+            print(f"[{query}] API 응답 코드: {res.status_code}")
+            
             if res.status_code == 200:
-                for post in res.json().get("items", []):
+                data = res.json()
+                post_items = data.get("items", [])
+                print(f" -> 수집된 원본 글 수: {len(post_items)}개")
+                
+                for post in post_items:
                     title = post["title"].replace("<b>", "").replace("</b>", "").replace("&quot;", "\"")
                     description = post["description"].replace("<b>", "").replace("</b>", "").replace("&quot;", "\"")
                     link = post["link"]
                     items.append({
                         "raw_title": title,
                         "raw_content": description,
-                        "source_id": f"naver_hub_{hash(link)}"
+                        "post_url": link,
+                        "source_id": f"comm_api_{hash(link)}"
                     })
+            else:
+                print(f"API 에러 내용: {res.text}")
         except Exception as e:
-            print(f"수집 중 오류 발생: {e}")
+            print(f"수집 오류: {e}")
             
     return items
 
-def clean_and_summarize(title: str, content: str):
+def analyze_post(title: str, content: str, post_url: str):
     prompt = f"""
-    다음 블로그 검색 결과에서 '실제 퀴즈의 구체적인 정답(O, X, 숫자, 단어 등)'을 추출할 수 있는지 엄격히 판별하고 JSON으로만 응답하세요.
+    다음 블로그 내용을 분석해 실제 금전적 혜택이나 추천인 코드가 있는 앱테크/이벤트인지 판별하고 JSON으로만 응답하세요.
     제목: {title}
     요약내용: {content}
+    원본링크: {post_url}
     
     규칙:
-    - is_valid: 요약내용 안에 퀴즈의 '구체적인 정답(예: O, X, 1번, 특정 단어/숫자)'이 명확히 적혀 있을 때만 true. 정답을 찾을 수 없어서 "본문 참조", "통합본 확인", "힌트 확인", "앱에서 확인하세요" 등으로 적어야 하는 글은 무조건 false!
-    - title: 앱 이름과 퀴즈명 (예: "신한 슈퍼SOL 출석퀴즈 정답", 25자 이내)
-    - summary: 아래 형식에 맞춰 '정답'과 '앱 내 진입 경로'를 작성할 것.
-      형식: "정답: [추출한 정답] | 경로: [앱 내 메뉴 위치]"
-      (경로 예시: 토스 앱 하단 [혜택] > [행운퀴즈], 신한 SOL뱅크 > [쏠야구] 또는 [혜택], 카카오뱅크 하단 [혜택] > [OX 퀴즈], 캐시워크 홈 > [돈버는퀴즈], 비트버니 홈 > [오늘의 퀴즈])
-    - category: '오늘의퀴즈'
-    - reward: 예상 혜택 (예: '랜덤 포인트', '캐시')
+    - is_valid: 확실한 앱테크 가입 혜택, 추천인 이벤트, 현금 지급/페이백 정보면 true. 단순 뉴스나 무관한 글은 false.
+    - title: 혜택 중심의 깔끔한 제목 (25자 이내)
+    - summary: 참여 방법 및 혜택 요약 (2줄 이내)
+    - category: '앱테크추천', '선착순혜택', '핫딜' 중 택1
+    - reward: 예상 혜택 (예: '5,000원 지급', '현금 1만원', '포인트 적립')
+    - target_url: 원본링크({post_url})
     """
     try:
         response = client.models.generate_content(
@@ -96,53 +86,49 @@ def clean_and_summarize(title: str, content: str):
             text = text.strip()
         return json.loads(text)
     except Exception as e:
-        print(f"Gemini AI 요약 에러: {e}")
+        print(f"Gemini 파싱 오류: {e}")
         return {"is_valid": False}
 
 def main():
-    print("🚀 실시간 앱테크 수집 및 정제 시작...")
-    cleanup_old_events()
-    
-    scraped_items = fetch_naver_api_hub()
+    print("🚀 2단계: 추천인 및 핫딜 크롤러 시작 (승인 대기 모드)...")
+    posts = fetch_community_via_api()
+    print(f"총 수집된 원본 후보 글: {len(posts)}개")
     new_count = 0
 
-    for item in scraped_items:
+    for item in posts:
         existing = supabase.table("events").select("id").eq("source_id", item["source_id"]).execute()
         if existing.data:
             continue
 
-        parsed = clean_and_summarize(item["raw_title"], item["raw_content"])
-        if not parsed or not parsed.get("is_valid", False):
-            time.sleep(6)
+        parsed = analyze_post(item["raw_title"], item["raw_content"], item["post_url"])
+        if not parsed.get("is_valid", False):
+            time.sleep(1)
             continue
 
         clean_title = parsed.get("title", item["raw_title"])
         
-        # 🌟 제목 기준 중복 체크 (동일한 퀴즈 정답이 중복으로 쌓이는 것 방지)
         title_check = supabase.table("events").select("id").eq("title", clean_title).execute()
         if title_check.data:
-            print(f"⏩ 이미 등록된 중복 퀴즈 스킵: {clean_title}")
             continue
-
-        official_url = get_official_app_url(clean_title)
 
         row_data = {
             "title": clean_title,
             "summary": parsed.get("summary", ""),
-            "category": "오늘의퀴즈",
-            "reward": parsed.get("reward", "포인트 지급"),
-            "is_referral": False,
-            "status": "active",
+            "category": parsed.get("category", "앱테크추천"),
+            "reward": parsed.get("reward", "혜택 지급"),
+            "is_referral": True,
+            "referral_code": None,  
+            "status": "pending",    
             "source_id": item["source_id"],
-            "url": official_url 
+            "url": parsed.get("target_url", item["post_url"])
         }
 
         supabase.table("events").insert(row_data).execute()
-        print(f"✅ 알짜 퀴즈 등록: {clean_title}")
+        print(f"⏳ 승인 대기함으로 수집 완료: {clean_title}")
         new_count += 1
-        time.sleep(6)
+        time.sleep(2)
 
-    print(f"🎉 완료! {new_count}개의 순수 퀴즈 혜택이 반영되었습니다.")
+    print(f"🎉 2단계 완료! {new_count}개의 이벤트가 승인 대기 목록에 쌓였습니다.")
 
 if __name__ == "__main__":
     main()
