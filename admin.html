@@ -28,15 +28,16 @@
         
         <label style="font-size: 12px; font-weight: bold; color: #555;">카테고리 선택</label>
         <select id="manual-category" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px;">
-          <option value="quiz">🔥 100% 퀴즈·미션</option>
-          <option value="event">🎁 선착순·이벤트</option>
-          <option value="referral">💰 추천인·CPA</option>
-          <option value="hotdeal">🛍️ 핫딜·특가</option>
+          <option value="오늘의퀴즈">오늘의퀴즈</option>
+          <option value="선착순혜택">선착순혜택</option>
+          <option value="앱테크추천">앱테크추천</option>
+          <option value="핫딜">핫딜</option>
+          <option value="toss">toss</option>
         </select>
 
         <input type="text" id="manual-title" placeholder="제목 (예: [100%지급] OO페이 신규가입)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px;">
         <input type="text" id="manual-reward" placeholder="강조 혜택 (예: 5,000P 즉시 적립)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px;">
-        <textarea id="manual-summary" placeholder="참여 방법 요약 (짧게 적고 링크로 안내)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; height: 80px;"></textarea>
+        <textarea id="manual-summary" placeholder="참여 방법 요약" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; height: 80px;"></textarea>
         <input type="date" id="manual-end-date" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px;">
         <input type="text" id="manual-link" placeholder="이벤트/초대 링크 (https://...)" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #d1d5db; border-radius: 6px;">
         
@@ -49,10 +50,9 @@
   </div>
 
   <script>
-    const SUPABASE_URL = 'https://bowszbimobrplpjduvi.supabase.co';
+    const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
-    // 기존에 잘 되던 가장 기본적인 클라이언트 초기화 방식
     const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     window.addEventListener('DOMContentLoaded', loadAdminEvents);
@@ -61,19 +61,23 @@
       const container = document.getElementById('admin-event-container');
       
       try {
-        // 가장 단순하고 안전하게 전체 데이터를 가져오는 쿼리
+        container.innerHTML = '<p style="color: blue; font-weight: bold;">🔄 Supabase에서 데이터 불러오는 중...</p>';
+        
         const { data, error } = await supabase
           .from('events')
           .select('*')
-          .order('id', { ascending: false });
+          .order('created_at', { ascending: false });
 
         if (error) {
-          container.innerHTML = `<p style="color: red; font-weight: bold;">불러오기 에러: ${error.message}</p>`;
+          container.innerHTML = `<div style="background: #ffe6e6; color: red; padding: 15px; border-radius: 8px; font-weight: bold;">
+            ❌ Supabase 에러 발생!<br>
+            메시지: ${error.message}
+          </div>`;
           return;
         }
 
         if (!data || data.length === 0) {
-          container.innerHTML = '<p style="color: #666;">등록된 이벤트가 없습니다.</p>';
+          container.innerHTML = '<p style="color: #666; font-weight: bold;">⚠️ 테이블에 등록된 이벤트가 없습니다.</p>';
           return;
         }
 
@@ -82,15 +86,20 @@
           const card = document.createElement('div');
           card.style.cssText = "background: #fff; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);";
           
+          const currentStatus = ev.status || 'pending';
+
           card.innerHTML = `
-            <div style="font-size: 11px; font-weight: bold; color: #888; margin-bottom: 5px;">현재 상태: [ ${(ev.status || 'pending').toUpperCase()} ]</div>
+            <div style="font-size: 11px; font-weight: bold; color: ${currentStatus==='pending'?'#d97706':'#16a34a'}; margin-bottom: 5px;">
+              현재 상태: [ ${currentStatus.toUpperCase()} ]
+            </div>
             
             <label style="font-size: 11px; font-weight: bold; color: #555;">카테고리</label>
             <select id="edit-category-${ev.id}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
-              <option value="quiz" ${ev.category==='quiz'?'selected':''}>🔥 100% 퀴즈·미션</option>
-              <option value="event" ${ev.category==='event'?'selected':''}>🎁 선착순·이벤트</option>
-              <option value="referral" ${ev.category==='referral'?'selected':''}>💰 추천인·CPA</option>
-              <option value="hotdeal" ${ev.category==='hotdeal'?'selected':''}>🛍️ 핫딜·특가</option>
+              <option value="오늘의퀴즈" ${ev.category==='오늘의퀴즈'||ev.category==='quiz'?'selected':''}>오늘의퀴즈</option>
+              <option value="선착순혜택" ${ev.category==='선착순혜택'||ev.category==='event'?'selected':''}>선착순혜택</option>
+              <option value="앱테크추천" ${ev.category==='앱테크추천'||ev.category==='referral'?'selected':''}>앱테크추천</option>
+              <option value="핫딜" ${ev.category==='핫딜'||ev.category==='hotdeal'?'selected':''}>핫딜</option>
+              <option value="toss" ${ev.category==='toss'?'selected':''}>toss</option>
             </select>
 
             <label style="font-size: 11px; font-weight: bold; color: #555;">제목</label>
@@ -102,12 +111,12 @@
             <label style="font-size: 11px; font-weight: bold; color: #555;">참여 방법 요약</label>
             <textarea id="edit-summary-${ev.id}" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; height: 60px;">${ev.summary || ''}</textarea>
 
-            <label style="font-size: 11px; font-weight: bold; color: #555;">링크</label>
-            <input type="text" id="edit-link-${ev.id}" value="${ev.link || ev.url || ''}" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px;">
+            <label style="font-size: 11px; font-weight: bold; color: #555;">링크 (URL)</label>
+            <input type="text" id="edit-link-${ev.id}" value="${ev.url || ev.link || ''}" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px;">
 
             <div style="display: flex; gap: 8px;">
-              <button onclick="approveOrSaveEvent('${ev.id}', '${ev.status}')" style="flex: 2; background: ${ev.status==='pending'?'#16a34a':'#2563eb'}; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
-                ${ev.status==='pending' ? '✅ 승인 및 게시' : '💾 수정 내용 저장'}
+              <button onclick="approveOrSaveEvent('${ev.id}', '${currentStatus}')" style="flex: 2; background: ${currentStatus==='pending'?'#16a34a':'#2563eb'}; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
+                ${currentStatus==='pending' ? '✅ 승인 및 게시 (active로 전환)' : '💾 수정 내용 저장'}
               </button>
               <button onclick="deleteEvent('${ev.id}')" style="flex: 1; background: #dc2626; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
                 🗑️ 삭제
@@ -117,7 +126,9 @@
           container.appendChild(card);
         });
       } catch (err) {
-        container.innerHTML = `<p style="color: red; font-weight: bold;">에러 발생: ${err.message}</p>`;
+        container.innerHTML = `<div style="background: #ffe6e6; color: red; padding: 15px; border-radius: 8px; font-weight: bold;">
+          ❌ 코드 실행 에러!<br>${err.message}
+        </div>`;
       }
     }
 
@@ -127,7 +138,7 @@
         title: document.getElementById(`edit-title-${eventId}`).value,
         reward: document.getElementById(`edit-reward-${eventId}`).value,
         summary: document.getElementById(`edit-summary-${eventId}`).value,
-        link: document.getElementById(`edit-link-${eventId}`).value
+        url: document.getElementById(`edit-link-${eventId}`).value
       };
 
       if (currentStatus === 'pending') {
@@ -152,12 +163,12 @@
       const reward = document.getElementById('manual-reward').value;
       const summary = document.getElementById('manual-summary').value;
       const endDate = document.getElementById('manual-end-date').value;
-      const link = document.getElementById('manual-link').value;
+      const url = document.getElementById('manual-link').value;
 
-      if (!title || !link) { alert('제목과 링크는 필수 입력입니다.'); return; }
+      if (!title || !url) { alert('제목과 링크는 필수 입력입니다.'); return; }
 
       const { error } = await supabase.from('events').insert([{
-        category, title, reward, summary, end_date: endDate || null, link, status: 'active'
+        category, title, reward, summary, end_date: endDate || null, url, status: 'active'
       }]);
 
       if (error) alert('등록 실패: ' + error.message);
