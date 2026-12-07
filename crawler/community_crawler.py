@@ -17,26 +17,31 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 def fetch_community_via_api():
     """네이버 API HUB를 통해 추천인, 신규가입 혜택 이벤트 글 수집"""
     items = []
-        queries = [
+    queries = [
         "앱테크 추천인", 
         "토스 초대코드", 
         "신규가입 이벤트", 
         "친구초대 이벤트",
         "캐시워크 추천"
     ]
-
     
     headers = {
-        "X-Ncp-Apigw-Api-Key-Id": NCP_CLIENT_ID,
-        "X-Ncp-Apigw-Api-Key": NCP_CLIENT_SECRET
+        "X-NCP-APIGW-API-KEY-ID": NCP_CLIENT_ID,
+        "X-NCP-APIGW-API-KEY": NCP_CLIENT_SECRET
     }
     
     for query in queries:
         url = f"https://naverapihub.apigw.ntruss.com/search/v1/blog?query={requests.utils.quote(query)}&display=3&sort=date"
         try:
             res = requests.get(url, headers=headers, timeout=10)
+            print(f"[{query}] API 응답 코드: {res.status_code}")
+            
             if res.status_code == 200:
-                for post in res.json().get("items", []):
+                data = res.json()
+                post_items = data.get("items", [])
+                print(f" -> 수집된 원본 글 수: {len(post_items)}개")
+                
+                for post in post_items:
                     title = post["title"].replace("<b>", "").replace("</b>", "").replace("&quot;", "\"")
                     description = post["description"].replace("<b>", "").replace("</b>", "").replace("&quot;", "\"")
                     link = post["link"]
@@ -46,6 +51,8 @@ def fetch_community_via_api():
                         "post_url": link,
                         "source_id": f"comm_api_{hash(link)}"
                     })
+            else:
+                print(f"API 에러 내용: {res.text}")
         except Exception as e:
             print(f"수집 오류: {e}")
             
@@ -78,12 +85,14 @@ def analyze_post(title: str, content: str, post_url: str):
                 text = text[4:]
             text = text.strip()
         return json.loads(text)
-    except:
+    except Exception as e:
+        print(f"Gemini 파싱 오류: {e}")
         return {"is_valid": False}
 
 def main():
     print("🚀 2단계: 추천인 및 핫딜 크롤러 시작 (승인 대기 모드)...")
     posts = fetch_community_via_api()
+    print(f"총 수집된 원본 후보 글: {len(posts)}개")
     new_count = 0
 
     for item in posts:
@@ -93,12 +102,11 @@ def main():
 
         parsed = analyze_post(item["raw_title"], item["raw_content"], item["post_url"])
         if not parsed.get("is_valid", False):
-            time.sleep(2)
+            time.sleep(1)
             continue
 
         clean_title = parsed.get("title", item["raw_title"])
         
-        # 중복 제목 체크
         title_check = supabase.table("events").select("id").eq("title", clean_title).execute()
         if title_check.data:
             continue
@@ -109,8 +117,8 @@ def main():
             "category": parsed.get("category", "앱테크추천"),
             "reward": parsed.get("reward", "혜택 지급"),
             "is_referral": True,
-            "referral_code": None,  # 사장님이 직접 가입 후 입력할 코드 칸
-            "status": "pending",    # 👈 핵심: 무조건 관리자 페이지 '승인 대기' 상태로 적재됨!
+            "referral_code": None,  
+            "status": "pending",    
             "source_id": item["source_id"],
             "url": parsed.get("target_url", item["post_url"])
         }
@@ -118,7 +126,7 @@ def main():
         supabase.table("events").insert(row_data).execute()
         print(f"⏳ 승인 대기함으로 수집 완료: {clean_title}")
         new_count += 1
-        time.sleep(4)
+        time.sleep(2)
 
     print(f"🎉 2단계 완료! {new_count}개의 이벤트가 승인 대기 목록에 쌓였습니다.")
 
