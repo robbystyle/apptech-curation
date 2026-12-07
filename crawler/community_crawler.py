@@ -17,15 +17,14 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 def fetch_community_via_api():
     """네이버 API HUB를 통해 추천인, 신규가입 혜택 이벤트 글 수집"""
     items = []
-    queries = [
+        queries = [
         "앱테크 추천인", 
-        "토스 초대 코드 혜택", 
-        "신규 가입 이벤트 돈", 
-        "페이백 이벤트 참여", 
-        "출석체크 추천인 코드",
-        "캐시워크 친구초대",
-        "계좌 개설 이벤트 현금"
+        "토스 초대코드", 
+        "신규가입 이벤트", 
+        "친구초대 이벤트",
+        "캐시워크 추천"
     ]
+
     
     headers = {
         "X-Ncp-Apigw-Api-Key-Id": NCP_CLIENT_ID,
