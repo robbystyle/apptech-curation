@@ -18,7 +18,7 @@
 
   <div style="max-width: 600px; margin: 20px auto;">
 
-    <!-- 🔍 필터 섹션 (카테고리별 + 상태별) -->
+    <!-- 🔎 필터 섹션 -->
     <div style="background: #ffffff; padding: 15px; border-radius: 8px; border: 1px solid #e5e7eb; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
       <h4 style="margin: 0 0 10px 0; font-size: 14px; color: #374151;">🔎 이벤트 필터 검색</h4>
       <div style="display: flex; gap: 8px;">
@@ -74,7 +74,7 @@
 
   </div>
 
-  <!-- ⬆️ 우측 하단 고정 최상단 이동 버튼 (TOP 버튼) -->
+  <!-- ⬆️ 우측 하단 TOP 버튼 -->
   <button onclick="window.scrollTo({top: 0, behavior: 'smooth'});" style="position: fixed; bottom: 20px; right: 20px; background: #2563eb; color: white; border: none; border-radius: 50%; width: 45px; height: 45px; font-size: 14px; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.2); cursor: pointer; z-index: 1000;">
     TOP
   </button>
@@ -84,7 +84,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    let allEvents = []; // 전체 원본 데이터 보관용
+    let allEvents = [];
 
     function escapeHtml(str) {
       if (!str) return '';
@@ -113,14 +113,14 @@
         }
 
         allEvents = data || [];
-        filterEvents(); // 필터 조건에 맞춰 렌더링 실행
+        filterEvents();
 
       } catch (err) {
         container.innerHTML = '<div style="background: #ffe6e6; color: #dc2626; padding: 15px; border-radius: 8px; font-weight: bold;">❌ 코드 실행 에러: ' + escapeHtml(err.message) + '</div>';
       }
     }
 
-    // 카테고리 및 상태 필터 적용 함수
+    // 한글/영문 카테고리 상호 호환 매칭 필터 함수
     function filterEvents() {
       const selectedCat = document.getElementById('filter-category').value;
       const selectedStatus = document.getElementById('filter-status').value;
@@ -130,7 +130,13 @@
 
       if (selectedCat !== '전체') {
         filtered = filtered.filter(function(ev) {
-          return ev.category === selectedCat;
+          const cat = ev.category || '';
+          if (selectedCat === '오늘의퀴즈') return cat === '오늘의퀴즈' || cat === 'quiz';
+          if (selectedCat === '선착순혜택') return cat === '선착순혜택' || cat === 'event';
+          if (selectedCat === '앱테크추천') return cat === '앱테크추천' || cat === 'referral';
+          if (selectedCat === '핫딜') return cat === '핫딜' || cat === 'hotdeal';
+          if (selectedCat === 'toss') return cat === 'toss';
+          return cat === selectedCat;
         });
       }
 
@@ -261,9 +267,8 @@
         alert('등록 실패: ' + error.message);
       } else {
         alert('성공적으로 등록되었습니다!');
-        window.scrollTo({ top: 0, behavior: 'smooth' }); // 최상단으로 부드럽게 이동
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         loadAdminEvents();
-        // 입력 폼 초기화
         document.getElementById('manual-title').value = '';
         document.getElementById('manual-reward').value = '';
         document.getElementById('manual-summary').value = '';
