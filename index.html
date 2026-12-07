@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>줍줍타임 - 실시간 앱테크·퀴즈·혜택 모음</title>
-<script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root { --primary: #ff4757; --bg: #f5f6fa; --card: #ffffff; --text: #2f3542; --sub: #747d8c; }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; }
@@ -56,19 +56,20 @@
 </main>
 
 <script>
-  const SUPABASE_URL = '[https://bowszbimobrplpjjduvi.supabase.co](https://bowszbimobrplpjjduvi.supabase.co)';
-  const SUPABASE_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
+  const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
   
-  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   let eventsData = [];
   let selectedCat = '전체';
 
   async function fetchEvents() {
+    // 💡 테스트 및 원활한 출력을 위해 active, published 뿐만 아니라 pending 상태 데이터도 함께 가져오도록 수정
     const { data, error } = await db
       .from('events')
       .select('*')
-      .in('status', ['active', 'published'])
+      .in('status', ['active', 'published', 'pending'])
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -81,12 +82,21 @@
 
   function renderFeed() {
     const feed = document.getElementById('feed');
-    const filtered = selectedCat === '전체'
-      ? eventsData
-      : eventsData.filter(item => item.category === selectedCat);
+    
+    let filtered = eventsData;
+    if (selectedCat !== '전체') {
+      filtered = eventsData.filter(item => {
+        const cat = item.category || '';
+        if (selectedCat === '100%즉시지급') return cat === '100%즉시지급' || cat === 'event' || cat === '선착순혜택' || cat === '100%지급';
+        if (selectedCat === '퀴즈·미션정답') return cat === '퀴즈·미션정답' || cat === 'quiz' || cat === '오늘의퀴즈' || cat === '퀴즈';
+        if (selectedCat === '추첨이벤트') return cat === '추첨이벤트' || cat === 'event';
+        if (selectedCat === '특가핫딜') return cat === '특가핫딜' || cat === 'hotdeal' || cat === '핫딜';
+        return cat === selectedCat;
+      });
+    }
 
     if (filtered.length === 0) {
-      feed.innerHTML = `<div class="empty">현재 등록된 이벤트가 없습니다.</div>`;
+      feed.innerHTML = `<div class="empty">현재 등록된 이벤트가 없습니다. (총 수집 데이터: ${eventsData.length}개)</div>`;
       return;
     }
 
