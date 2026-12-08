@@ -211,22 +211,26 @@
     }
 
     async function loadInstallStats() {
-      const badge = document.getElementById('install-stats-badge');
-      if (!badge) return;
-      try {
-        const { count, error } = await db
-          .from('app_installs')
-          .select('*', select('device_id'));
+    const badge = document.getElementById('install-stats-badge');
+    if (!badge) return;
 
-        if (error) {
-          badge.textContent = '📱 홈 화면 추가 통계 조회 실패';
-          return;
-        }
-        badge.textContent = `📱 홈 화면 추가(단골) 기기: ${count || 0}명`;
-      } catch (e) {
-        badge.textContent = '📱 홈 화면 추가 통계 조회 오류';
-      }
+    try {
+    const { data, error } = await db
+      .from('app_installs')
+      .select('device_id');
+
+    if (error) {
+      badge.textContent = `통계 에러: ${error.message || JSON.stringify(error)}`;
+      return;
     }
+
+    const count = Array.isArray(data) ? data.length : 0;
+    badge.textContent = `📱 홈 화면 추가(단골) 기기: ${count}명`;
+  } catch (err) {
+    badge.textContent = `통계 예외: ${err && err.message ? err.message : String(err)}`;
+  }
+}
+
 
     async function loadAdminEvents() {
       loadInstallStats();
