@@ -216,7 +216,7 @@
       try {
         const { count, error } = await db
           .from('app_installs')
-          .select('*', { count: 'exact', head: true });
+          .select('*', select('device_id'));
 
         if (error) {
           badge.textContent = '📱 홈 화면 추가 통계 조회 실패';
