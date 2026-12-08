@@ -46,6 +46,11 @@
 
     <div style="max-width: 600px; margin: 20px auto;">
 
+      <!-- 📱 홈 화면 추가(단골) 통계 배지 -->
+      <div id="install-stats-badge" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 13px; font-weight: bold;">
+        📱 홈 화면 추가(단골) 기기: 집계 중...
+      </div>
+
       <!-- 🔎 필터 섹션 -->
       <div style="background: #ffffff; padding: 15px; border-radius: 8px; border: 1px solid #e5e7eb; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
@@ -205,7 +210,26 @@
       showLoginScreen();
     }
 
+    async function loadInstallStats() {
+      const badge = document.getElementById('install-stats-badge');
+      if (!badge) return;
+      try {
+        const { count, error } = await db
+          .from('app_installs')
+          .select('*', { count: 'exact', head: true });
+
+        if (error) {
+          badge.textContent = '📱 홈 화면 추가 통계 조회 실패';
+          return;
+        }
+        badge.textContent = `📱 홈 화면 추가(단골) 기기: ${count || 0}명`;
+      } catch (e) {
+        badge.textContent = '📱 홈 화면 추가 통계 조회 오류';
+      }
+    }
+
     async function loadAdminEvents() {
+      loadInstallStats();
       const container = document.getElementById('admin-event-container');
       container.innerHTML = '<p style="color: #2563eb; font-weight: bold;">🔄 데이터 로딩 시도 중...</p>';
 
