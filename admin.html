@@ -8,77 +8,110 @@
 </head>
 <body style="font-family: sans-serif; background: #f3f4f6; margin: 0; padding: 20px; padding-bottom: 80px;">
 
-  <!-- 상단 고정 바 -->
-  <div style="position: sticky; top: 0; background: white; padding: 12px 16px; z-index: 100; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-    <h2 style="margin: 0; font-size: 17px; white-space: nowrap; cursor: pointer;" onclick="window.scrollTo({top: 0, behavior: 'smooth'});">🛠️ 줍줍타임 관리자</h2>
-    <a href="#manual-register-section" style="background: #2563eb; color: white; padding: 8px 12px; border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: bold; white-space: nowrap;">
-      ✍️ 수동 등록
-    </a>
+  <!-- 🔐 로그인 화면 (비로그인 시 노출) -->
+  <div id="login-screen" style="display: none; max-width: 380px; margin: 70px auto; background: #ffffff; padding: 28px 24px; border-radius: 12px; border: 1px solid #e5e7eb; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
+    <h2 style="margin: 0 0 6px 0; font-size: 20px; text-align: center; color: #111827;">🔐 줍줍타임 관리자 로그인</h2>
+    <p style="margin: 0 0 20px 0; font-size: 13px; text-align: center; color: #6b7280;">관리자 계정으로 로그인해야 접근할 수 있습니다.</p>
+
+    <form id="login-form" onsubmit="handleAdminLogin(event)">
+      <label style="display: block; font-size: 12px; font-weight: bold; color: #374151; margin-bottom: 4px;">이메일</label>
+      <input type="email" id="login-email" required placeholder="admin@example.com" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
+
+      <label style="display: block; font-size: 12px; font-weight: bold; color: #374151; margin-bottom: 4px;">비밀번호</label>
+      <input type="password" id="login-password" required placeholder="비밀번호 입력" style="width: 100%; padding: 10px; margin-bottom: 14px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
+
+      <div id="login-error" style="display: none; background: #fee2e2; color: #dc2626; font-size: 12px; padding: 8px 10px; border-radius: 6px; margin-bottom: 12px;"></div>
+
+      <button type="submit" id="login-submit-btn" style="width: 100%; background: #2563eb; color: white; padding: 11px; border: none; border-radius: 6px; font-size: 14px; font-weight: bold; cursor: pointer;">
+        로그인
+      </button>
+    </form>
   </div>
 
-  <div style="max-width: 600px; margin: 20px auto;">
+  <!-- 🛠️ 관리자 메인 화면 (로그인 성공 시 노출) -->
+  <div id="admin-app" style="display: none;">
 
-    <!-- 🔎 필터 섹션 -->
-    <div style="background: #ffffff; padding: 15px; border-radius: 8px; border: 1px solid #e5e7eb; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-        <h4 style="margin: 0; font-size: 14px; color: #374151;">🔎 이벤트 필터 검색</h4>
-        <span id="filter-count" style="font-size: 12px; font-weight: bold; color: #2563eb;">검색 결과: 0개</span>
-      </div>
-      <div style="display: flex; gap: 8px;">
-        <select id="filter-category" onchange="filterEvents()" style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px;">
-          <option value="전체">카테고리: 전체</option>
-          <option value="100%즉시지급">100%즉시지급</option>
-          <option value="퀴즈·미션정답">퀴즈·미션정답</option>
-          <option value="추첨이벤트">추첨이벤트</option>
-          <option value="특가핫딜">특가핫딜</option>
-        </select>
-        <select id="filter-status" onchange="filterEvents()" style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px;">
-          <option value="전체">상태: 전체</option>
-          <option value="pending">pending (대기중)</option>
-          <option value="active">active (게시중)</option>
-          <option value="expired">expired (만료됨)</option>
-        </select>
-      </div>
-    </div>
-
-    <h3>📋 이벤트 관리 및 승인 대기 목록</h3>
-    <div id="admin-event-container">
-      <p style="color: #555; font-weight: bold;">데이터를 불러오는 중입니다...</p>
-    </div>
-
-    <div id="manual-register-section" style="margin-top: 40px; padding-top: 20px; border-top: 2px dashed #ccc;">
-      <h3>✍️ 새 이벤트 직접 등록 (즉시 게시)</h3>
-      <div style="background: #ffffff; padding: 20px; border-radius: 8px; border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-        
-        <label style="font-size: 12px; font-weight: bold; color: #555;">카테고리 선택</label>
-        <select id="manual-category" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
-          <option value="100%즉시지급">100%즉시지급</option>
-          <option value="퀴즈·미션정답">퀴즈·미션정답</option>
-          <option value="추첨이벤트">추첨이벤트</option>
-          <option value="특가핫딜">특가핫딜</option>
-        </select>
-
-        <input type="text" id="manual-title" placeholder="제목" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
-        <input type="text" id="manual-reward" placeholder="강조 혜택 (예: 1,000P 지급 / 정답 공유)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
-        <textarea id="manual-summary" placeholder="참여 방법 요약 (퀴즈인 경우 [정답]과 [참여 경로] 포함)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; height: 80px; box-sizing: border-box;"></textarea>
-        
-        <label style="font-size: 12px; font-weight: bold; color: #555;">마감일 설정</label>
-        <input type="date" id="manual-end-date" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
-        
-        <input type="text" id="manual-link" placeholder="이벤트/초대 링크 (https://...)" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
-        
-        <button onclick="submitManualEvent()" style="width: 100%; background: #1f2937; color: white; padding: 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">
-          즉시 게시하기
+    <!-- 상단 고정 바 -->
+    <div style="position: sticky; top: 0; background: white; padding: 12px 16px; z-index: 100; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; gap: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+      <h2 style="margin: 0; font-size: 17px; white-space: nowrap; cursor: pointer;" onclick="window.scrollTo({top: 0, behavior: 'smooth'});">🛠️ 줍줍타임 관리자</h2>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <a href="#manual-register-section" style="background: #2563eb; color: white; padding: 8px 11px; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: bold; white-space: nowrap;">
+          ✍️ 수동 등록
+        </a>
+        <button type="button" onclick="handleAdminLogout()" style="background: #6b7280; color: white; padding: 8px 11px; border: none; border-radius: 6px; font-size: 12px; font-weight: bold; white-space: nowrap; cursor: pointer;">
+          로그아웃
         </button>
       </div>
     </div>
 
-  </div>
+    <div style="max-width: 600px; margin: 20px auto;">
 
-  <!-- ⬆️ 우측 하단 TOP 버튼 -->
-  <button onclick="window.scrollTo({top: 0, behavior: 'smooth'});" style="position: fixed; bottom: 20px; right: 20px; background: #2563eb; color: white; border: none; border-radius: 50%; width: 45px; height: 45px; font-size: 14px; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.2); cursor: pointer; z-index: 1000;">
-    TOP
-  </button>
+      <!-- 🔎 필터 섹션 -->
+      <div style="background: #ffffff; padding: 15px; border-radius: 8px; border: 1px solid #e5e7eb; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <h4 style="margin: 0; font-size: 14px; color: #374151;">🔎 이벤트 필터 검색</h4>
+          <span id="filter-count" style="font-size: 12px; font-weight: bold; color: #2563eb;">검색 결과: 0개</span>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <select id="filter-category" onchange="filterEvents()" style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px;">
+            <option value="전체">카테고리: 전체</option>
+            <option value="100%즉시지급">100%즉시지급</option>
+            <option value="퀴즈·미션정답">퀴즈·미션정답</option>
+            <option value="추첨이벤트">추첨이벤트</option>
+            <option value="특가핫딜">특가핫딜</option>
+          </select>
+          <select id="filter-status" onchange="filterEvents()" style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px;">
+            <option value="전체">상태: 전체</option>
+            <option value="pending">pending (대기중)</option>
+            <option value="active">active (게시중)</option>
+            <option value="expired">expired (만료됨)</option>
+          </select>
+        </div>
+      </div>
+
+      <h3>📋 이벤트 관리 및 승인 대기 목록</h3>
+      <div id="admin-event-container">
+        <p style="color: #555; font-weight: bold;">데이터를 불러오는 중입니다...</p>
+      </div>
+
+      <div id="manual-register-section" style="margin-top: 40px; padding-top: 20px; border-top: 2px dashed #ccc;">
+        <h3>✍️ 새 이벤트 직접 등록 (즉시 게시)</h3>
+        <div style="background: #ffffff; padding: 20px; border-radius: 8px; border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+          
+          <label style="font-size: 12px; font-weight: bold; color: #555;">카테고리 선택</label>
+          <select id="manual-category" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
+            <option value="100%즉시지급">100%즉시지급</option>
+            <option value="퀴즈·미션정답">퀴즈·미션정답</option>
+            <option value="추첨이벤트">추첨이벤트</option>
+            <option value="특가핫딜">특가핫딜</option>
+          </select>
+
+          <input type="text" id="manual-title" placeholder="제목" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
+          <input type="text" id="manual-reward" placeholder="강조 혜택 (예: 1,000P 지급 / 정답 공유)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
+          <textarea id="manual-summary" placeholder="참여 방법 요약 (퀴즈인 경우 [정답]과 [참여 경로] 포함)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; height: 80px; box-sizing: border-box;"></textarea>
+          
+          <label style="font-size: 12px; font-weight: bold; color: #555;">추천인 코드 (입력 시 메인 화면에 복사 버튼 표시)</label>
+          <input type="text" id="manual-referral-code" placeholder="추천인 코드 (없으면 비워두세요)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
+
+          <label style="font-size: 12px; font-weight: bold; color: #555;">마감일 설정</label>
+          <input type="date" id="manual-end-date" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
+          
+          <input type="text" id="manual-link" placeholder="이벤트/초대 링크 (https://...)" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
+          
+          <button onclick="submitManualEvent()" style="width: 100%; background: #1f2937; color: white; padding: 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">
+            즉시 게시하기
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ⬆️ 우측 하단 TOP 버튼 -->
+    <button onclick="window.scrollTo({top: 0, behavior: 'smooth'});" style="position: fixed; bottom: 20px; right: 20px; background: #2563eb; color: white; border: none; border-radius: 50%; width: 45px; height: 45px; font-size: 14px; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.2); cursor: pointer; z-index: 1000;">
+      TOP
+    </button>
+
+  </div>
 
   <script>
     const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
@@ -96,7 +129,57 @@
         .replace(/>/g, '&gt;');
     }
 
-    window.addEventListener('DOMContentLoaded', loadAdminEvents);
+    function showLoginScreen() {
+      document.getElementById('admin-app').style.display = 'none';
+      document.getElementById('login-screen').style.display = 'block';
+    }
+
+    function showAdminApp() {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('admin-app').style.display = 'block';
+      loadAdminEvents();
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const { data: { session } } = await db.auth.getSession();
+      if (session) {
+        showAdminApp();
+      } else {
+        showLoginScreen();
+      }
+    });
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errBox = document.getElementById('login-error');
+      const submitBtn = document.getElementById('login-submit-btn');
+
+      errBox.style.display = 'none';
+      submitBtn.disabled = true;
+      submitBtn.textContent = '로그인 중...';
+
+      const { error } = await db.auth.signInWithPassword({ email, password });
+
+      submitBtn.disabled = false;
+      submitBtn.textContent = '로그인';
+
+      if (error) {
+        errBox.textContent = '로그인 실패: 이메일 또는 비밀번호를 확인해주세요.';
+        errBox.style.display = 'block';
+        return;
+      }
+
+      document.getElementById('login-password').value = '';
+      showAdminApp();
+    }
+
+    async function handleAdminLogout() {
+      await db.auth.signOut();
+      allEvents = [];
+      showLoginScreen();
+    }
 
     async function loadAdminEvents() {
       const container = document.getElementById('admin-event-container');
@@ -175,6 +258,7 @@
         const cat = ev.category || '100%즉시지급';
         const linkUrl = ev.url || ev.link || '#';
         const endDateVal = ev.end_date ? ev.end_date.split('T')[0] : '';
+        const refCodeVal = ev.referral_code || '';
 
         card.innerHTML =
           '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">' +
@@ -199,6 +283,9 @@
           '<label style="font-size: 11px; font-weight: bold; color: #555;">참여 방법 및 퀴즈 정답 요약</label>' +
           '<textarea id="edit-summary-' + ev.id + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; height: 70px; box-sizing: border-box;">' + escapeHtml(ev.summary) + '</textarea>' +
 
+          '<label style="font-size: 11px; font-weight: bold; color: #555;">추천인 코드 (입력 시 메인 화면에 코드 복사 버튼 생성)</label>' +
+          '<input type="text" id="edit-referral-code-' + ev.id + '" value="' + escapeHtml(refCodeVal) + '" placeholder="예: 868616819 (없으면 비워두세요)" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
+
           '<label style="font-size: 11px; font-weight: bold; color: #555;">마감일</label>' +
           '<input type="date" id="edit-end-date-' + ev.id + '" value="' + endDateVal + '" style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
 
@@ -219,11 +306,13 @@
     }
 
     async function approveOrSaveEvent(eventId, currentStatus) {
+      const refCode = document.getElementById('edit-referral-code-' + eventId).value.trim();
       const updateData = {
         category: document.getElementById('edit-category-' + eventId).value,
         title: document.getElementById('edit-title-' + eventId).value,
         reward: document.getElementById('edit-reward-' + eventId).value,
         summary: document.getElementById('edit-summary-' + eventId).value,
+        referral_code: refCode || null,
         end_date: document.getElementById('edit-end-date-' + eventId).value || null,
         url: document.getElementById('edit-link-' + eventId).value
       };
@@ -257,6 +346,7 @@
       const title = document.getElementById('manual-title').value;
       const reward = document.getElementById('manual-reward').value;
       const summary = document.getElementById('manual-summary').value;
+      const referralCode = document.getElementById('manual-referral-code').value.trim();
       const endDate = document.getElementById('manual-end-date').value;
       const url = document.getElementById('manual-link').value;
 
@@ -270,6 +360,7 @@
         title: title,
         reward: reward,
         summary: summary,
+        referral_code: referralCode || null,
         end_date: endDate || null,
         url: url,
         status: 'active'
@@ -284,6 +375,7 @@
         document.getElementById('manual-title').value = '';
         document.getElementById('manual-reward').value = '';
         document.getElementById('manual-summary').value = '';
+        document.getElementById('manual-referral-code').value = '';
         document.getElementById('manual-end-date').value = '';
         document.getElementById('manual-link').value = '';
       }
