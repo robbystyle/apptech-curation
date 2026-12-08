@@ -40,7 +40,6 @@
   .reward { font-size: 15px; font-weight: 800; color: #1e90ff; margin-bottom: 8px; }
   .summary { font-size: 13px; color: #57606f; line-height: 1.5; background: #f8f9fa; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; white-space: pre-line; }
 
-  /* 추천인 코드 박스 */
   .ref-box { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #fff8f8; border: 1px dashed #ffb8be; padding: 9px 12px; border-radius: 10px; margin-bottom: 12px; }
   .ref-info { font-size: 13px; color: #2f3542; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ref-label { color: var(--sub); font-weight: 600; margin-right: 4px; }
@@ -94,6 +93,22 @@
       .replace(/>/g, '&gt;');
   }
 
+  function getTodayKst() {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  }
+
+  function isExpiredEvent(item) {
+    if (!item.end_date) return false;
+    const dateOnly = String(item.end_date).split('T')[0];
+    if (!dateOnly) return false;
+    return dateOnly < getTodayKst();
+  }
+
   async function copyReferralCode(btn) {
     const code = btn.getAttribute('data-code');
     if (!code) return;
@@ -136,7 +151,7 @@
       document.getElementById('feed').innerHTML = `<div class="empty">데이터 로딩 실패: ${escapeHtml(error.message)}</div>`;
       return;
     }
-    eventsData = data || [];
+    eventsData = (data || []).filter(item => !isExpiredEvent(item));
     renderFeed();
   }
 
@@ -163,7 +178,7 @@
     feed.innerHTML = filtered.map(item => {
       let periodText = '상시 진행';
       if (item.end_date) {
-        const dateOnly = item.end_date.split('T')[0];
+        const dateOnly = String(item.end_date).split('T')[0];
         periodText = `~ ${dateOnly} 마감`;
       }
 
