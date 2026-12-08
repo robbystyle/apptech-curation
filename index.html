@@ -21,7 +21,7 @@
 <style>
   :root { --primary: #ff4757; --bg: #f5f6fa; --card: #ffffff; --text: #2f3542; --sub: #747d8c; }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; }
-  body { background: var(--bg); color: var(--text); max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: 40px; }
+  body { background: var(--bg); color: var(--text); max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: 86px; }
   
   .sticky-top-wrapper { position: sticky; top: 0; z-index: 100; background: var(--bg); }
   header { background: var(--card); padding: 16px 20px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
@@ -54,6 +54,14 @@
   .btn { flex: 1; padding: 12px; border-radius: 10px; font-size: 14px; font-weight: 700; text-align: center; text-decoration: none; border: none; cursor: pointer; }
   .btn-link { background: var(--primary); color: #fff; }
   .empty { text-align: center; color: var(--sub); padding: 50px 20px; font-size: 14px; }
+
+  .install-banner { display: none; position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 456px; background: #1e293b; color: #f8fafc; padding: 11px 13px; border-radius: 14px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2); z-index: 200; }
+  .install-banner-inner { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .install-banner-text { font-size: 12px; line-height: 1.42; word-break: keep-all; }
+  .install-banner-text strong { color: #fde047; }
+  .install-banner-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .btn-install-now { display: none; background: var(--primary); color: #fff; border: none; border-radius: 7px; padding: 6px 9px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .btn-install-close { background: transparent; color: #94a3b8; border: none; font-size: 16px; padding: 4px 6px; cursor: pointer; line-height: 1; }
 </style>
 </head>
 <body>
@@ -77,6 +85,19 @@
   <div class="empty">실시간 혜택을 불러오는 중입니다...</div>
 </main>
 
+<div class="install-banner" id="pwaInstallBanner">
+  <div class="install-banner-inner">
+    <div class="install-banner-text">
+      💡 매일 쏟아지는 100% 지급 이벤트 놓치지 않으려면?<br>
+      브라우저 메뉴에서 <strong>[홈 화면에 추가]</strong>로 앱처럼 쓰세요!
+    </div>
+    <div class="install-banner-actions">
+      <button type="button" class="btn-install-now" id="pwaInstallBtn">바로 추가</button>
+      <button type="button" class="btn-install-close" onclick="dismissInstallBanner()" aria-label="안내 닫기">✕</button>
+    </div>
+  </div>
+</div>
+
 <script>
   const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
@@ -85,6 +106,7 @@
 
   let eventsData = [];
   let selectedCat = '전체';
+  let deferredInstallPrompt = null;
 
   function escapeHtml(str) {
     if (!str) return '';
@@ -110,6 +132,42 @@
     if (!dateOnly) return false;
     return dateOnly < getTodayKst();
   }
+
+  function isStandaloneMode() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  }
+
+  function dismissInstallBanner() {
+    localStorage.setItem('jupjup_hide_install_banner', '1');
+    const banner = document.getElementById('pwaInstallBanner');
+    if (banner) banner.style.display = 'none';
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const installBtn = document.getElementById('pwaInstallBtn');
+    if (installBtn) {
+      installBtn.style.display = 'inline-block';
+      installBtn.onclick = async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        if (outcome === 'accepted') {
+          dismissInstallBanner();
+        }
+      };
+    }
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const alreadyDismissed = localStorage.getItem('jupjup_hide_install_banner') === '1';
+    if (!isStandaloneMode() && !alreadyDismissed) {
+      const banner = document.getElementById('pwaInstallBanner');
+      if (banner) banner.style.display = 'block';
+    }
+  });
 
   async function copyReferralCode(btn) {
     const code = btn.getAttribute('data-code');
