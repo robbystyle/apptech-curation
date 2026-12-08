@@ -137,11 +137,45 @@
     return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   }
 
+  function getOrCreateDeviceId() {
+    const key = 'jupjup_device_id';
+    let id = localStorage.getItem(key);
+    if (!id) {
+      id = (window.crypto && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : 'dev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem(key, id);
+    }
+    return id;
+  }
+
+  async function recordAppInstall(source = 'standalone') {
+    try {
+      const deviceId = getOrCreateDeviceId();
+      const nowIso = new Date().toISOString();
+      await db
+        .from('app_installs')
+        .upsert({
+          device_id: deviceId,
+          source: source,
+          platform: navigator.userAgent.slice(0, 120),
+          last_seen_at: nowIso
+        }, { onConflict: 'device_id' });
+    } catch (e) {
+      console.error('설치 집계 기록 오류:', e);
+    }
+  }
+
   function dismissInstallBanner() {
     localStorage.setItem('jupjup_hide_install_banner', '1');
     const banner = document.getElementById('pwaInstallBanner');
     if (banner) banner.style.display = 'none';
   }
+
+  window.addEventListener('appinstalled', () => {
+    recordAppInstall('appinstalled');
+    dismissInstallBanner();
+  });
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -162,6 +196,9 @@
   });
 
   window.addEventListener('DOMContentLoaded', () => {
+    if (isStandaloneMode()) {
+      recordAppInstall('standalone');
+    }
     const alreadyDismissed = localStorage.getItem('jupjup_hide_install_banner') === '1';
     if (!isStandaloneMode() && !alreadyDismissed) {
       const banner = document.getElementById('pwaInstallBanner');
