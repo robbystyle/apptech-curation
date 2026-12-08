@@ -29,17 +29,16 @@ def make_source_id(channel: str, link: str) -> str:
 
 
 def cleanup_expired_events():
-    """크롤링 실행 전 기간 만료된 이벤트 및 24시간 지난 퀴즈 자동 청소"""
+    """크롤링 실행 전 마감일(end_date)이 지난 이벤트 자동 청소"""
     current_kst = now_kst()
     today_str = current_kst.strftime("%Y-%m-%d")
-    yesterday_str = (current_kst - timedelta(days=1)).isoformat()
 
     try:
         supabase.table("events").update({"status": "expired"}).lt("end_date", today_str).eq("status", "active").execute()
-        supabase.table("events").update({"status": "expired"}).in_("category", ["quiz", "퀴즈·미션정답"]).lt("created_at", yesterday_str).eq("status", "active").execute()
-        print("🧹 [통합] 기간 만료 이벤트 및 지난 퀴즈 자동 정화 완료")
+        print("🧹 [통합] 기간 만료 이벤트 자동 정화 완료")
     except Exception as e:
         print(f"Cleanup error: {e}")
+
 
 
 def fetch_channel_items(channel_key: str, endpoint: str, queries: list[str], display: int = 1) -> list[dict]:
