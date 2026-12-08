@@ -15,7 +15,6 @@
   <meta property="og:title" content="줍줍타임 - 실시간 앱테크·퀴즈·혜택 모음">
   <meta property="og:description" content="매일 업데이트되는 퀴즈 정답과 100% 즉시 지급 앱테크 정보를 확인하세요!">
   <meta property="og:type" content="website">
-  <!-- (나중에 도메인이 생기면 og:url 추가) -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root { --primary: #ff4757; --bg: #f5f6fa; --card: #ffffff; --text: #2f3542; --sub: #747d8c; }
@@ -39,7 +38,17 @@
   .period { font-size: 11px; color: var(--sub); font-weight: 600; }
   .title { font-size: 16px; font-weight: 700; line-height: 1.4; margin-bottom: 6px; }
   .reward { font-size: 15px; font-weight: 800; color: #1e90ff; margin-bottom: 8px; }
-  .summary { font-size: 13px; color: #57606f; line-height: 1.5; background: #f8f9fa; padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; white-space: pre-line; }
+  .summary { font-size: 13px; color: #57606f; line-height: 1.5; background: #f8f9fa; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; white-space: pre-line; }
+
+  /* 추천인 코드 박스 */
+  .ref-box { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #fff8f8; border: 1px dashed #ffb8be; padding: 9px 12px; border-radius: 10px; margin-bottom: 12px; }
+  .ref-info { font-size: 13px; color: #2f3542; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ref-label { color: var(--sub); font-weight: 600; margin-right: 4px; }
+  .ref-code { color: var(--primary); font-weight: 800; letter-spacing: 0.3px; }
+  .btn-copy { flex-shrink: 0; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; background: #fff; color: var(--primary); border: 1px solid var(--primary); cursor: pointer; transition: all 0.15s ease; }
+  .btn-copy:active { transform: scale(0.96); }
+  .btn-copy.copied { background: #16a34a; border-color: #16a34a; color: #fff; }
+
   .btn-group { display: flex; gap: 8px; }
   .btn { flex: 1; padding: 12px; border-radius: 10px; font-size: 14px; font-weight: 700; text-align: center; text-decoration: none; border: none; cursor: pointer; }
   .btn-link { background: var(--primary); color: #fff; }
@@ -76,8 +85,47 @@
   let eventsData = [];
   let selectedCat = '전체';
 
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  async function copyReferralCode(btn) {
+    const code = btn.getAttribute('data-code');
+    if (!code) return;
+
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(code);
+      } else {
+        const tempInput = document.createElement('textarea');
+        tempInput.value = code;
+        tempInput.style.position = 'fixed';
+        tempInput.style.opacity = '0';
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+      }
+
+      btn.textContent = '복사 완료 ✓';
+      btn.classList.add('copied');
+
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(() => {
+        btn.textContent = '코드 복사';
+        btn.classList.remove('copied');
+      }, 2000);
+    } catch (err) {
+      alert('복사에 실패했습니다. 코드를 직접 복사해주세요: ' + code);
+    }
+  }
+
   async function fetchEvents() {
-    // 💡 오직 active 및 published 상태인 승인된 이벤트만 가져오도록 원복
     const { data, error } = await db
       .from('events')
       .select('*')
@@ -85,7 +133,7 @@
       .order('created_at', { ascending: false });
 
     if (error) {
-      document.getElementById('feed').innerHTML = `<div class="empty">데이터 로딩 실패: ${error.message}</div>`;
+      document.getElementById('feed').innerHTML = `<div class="empty">데이터 로딩 실패: ${escapeHtml(error.message)}</div>`;
       return;
     }
     eventsData = data || [];
@@ -119,17 +167,29 @@
         periodText = `~ ${dateOnly} 마감`;
       }
 
+      const refCode = (item.referral_code || '').trim();
+      const refHtml = refCode ? `
+        <div class="ref-box">
+          <div class="ref-info">
+            <span class="ref-label">추천코드:</span>
+            <span class="ref-code">${escapeHtml(refCode)}</span>
+          </div>
+          <button type="button" class="btn-copy" data-code="${escapeHtml(refCode)}" onclick="copyReferralCode(this)">코드 복사</button>
+        </div>
+      ` : '';
+
       return `
         <article class="card">
           <div class="card-top">
-            <span class="cat">${item.category || '기타'}</span>
+            <span class="cat">${escapeHtml(item.category || '기타')}</span>
             <span class="period">${periodText}</span>
           </div>
-          <h2 class="title">${item.title}</h2>
-          <div class="reward">${item.reward || ''}</div>
-          ${item.summary ? `<div class="summary">${item.summary}</div>` : ''}
+          <h2 class="title">${escapeHtml(item.title)}</h2>
+          <div class="reward">${escapeHtml(item.reward || '')}</div>
+          ${item.summary ? `<div class="summary">${escapeHtml(item.summary)}</div>` : ''}
+          ${refHtml}
           <div class="btn-group">
-            <a class="btn btn-link" href="${item.url || item.target_url || '#'}" target="_blank" rel="noopener">
+            <a class="btn btn-link" href="${escapeHtml(item.url || item.target_url || '#')}" target="_blank" rel="noopener">
                혜택 받으러 가기
             </a>
           </div>
