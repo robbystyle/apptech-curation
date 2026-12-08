@@ -129,6 +129,28 @@
         .replace(/>/g, '&gt;');
     }
 
+    function getTodayKst() {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Seoul',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date());
+    }
+
+    // DB의 status 값과 무관하게 마감일(end_date)이 오늘(KST)보다 지났으면 화면상 'expired'로 취급
+    function getEffectiveStatus(ev) {
+      const rawStatus = ev.status || 'pending';
+      if (rawStatus === 'expired') return 'expired';
+      if (ev.end_date) {
+        const dateOnly = String(ev.end_date).split('T')[0];
+        if (dateOnly && dateOnly < getTodayKst()) {
+          return 'expired';
+        }
+      }
+      return rawStatus;
+    }
+
     function showLoginScreen() {
       document.getElementById('admin-app').style.display = 'none';
       document.getElementById('login-screen').style.display = 'block';
@@ -236,8 +258,7 @@
 
       if (selectedStatus !== '전체') {
         filtered = filtered.filter(function(ev) {
-          const st = ev.status || 'pending';
-          return st === selectedStatus;
+          return getEffectiveStatus(ev) === selectedStatus;
         });
       }
 
@@ -253,16 +274,23 @@
         const card = document.createElement('div');
         card.style.cssText = 'background: #fff; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);';
 
-        const status = ev.status || 'pending';
-        const isPending = status === 'pending';
+        const rawStatus = ev.status || 'pending';
+        const effectiveStatus = getEffectiveStatus(ev);
+        const isExpired = effectiveStatus === 'expired';
+        const isPending = !isExpired && effectiveStatus === 'pending';
+
+        let statusColor = '#16a34a';
+        if (isExpired) statusColor = '#dc2626';
+        else if (isPending) statusColor = '#d97706';
+
         const cat = ev.category || '100%즉시지급';
         const linkUrl = ev.url || ev.link || '#';
-        const endDateVal = ev.end_date ? ev.end_date.split('T')[0] : '';
+        const endDateVal = ev.end_date ? String(ev.end_date).split('T')[0] : '';
         const refCodeVal = ev.referral_code || '';
 
         card.innerHTML =
           '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">' +
-            '<div style="font-size: 11px; font-weight: bold; color: ' + (isPending ? '#d97706' : '#16a34a') + ';">현재 상태: [ ' + escapeHtml(status.toUpperCase()) + ' ]</div>' +
+            '<div style="font-size: 11px; font-weight: bold; color: ' + statusColor + ';">현재 상태: [ ' + escapeHtml(effectiveStatus.toUpperCase()) + ' ]' + (isExpired && rawStatus !== 'expired' ? ' (마감일 경과)' : '') + '</div>' +
             (linkUrl !== '#' ? '<a href="' + escapeHtml(linkUrl) + '" target="_blank" rel="noopener" style="font-size: 12px; background: #e0f2fe; color: #0284c7; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">🔗 원본 링크 방문</a>' : '') +
           '</div>' +
 
@@ -293,8 +321,8 @@
           '<input type="text" id="edit-link-' + ev.id + '" value="' + escapeHtml(linkUrl) + '" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
 
           '<div style="display: flex; gap: 8px;">' +
-            '<button onclick="approveOrSaveEvent(\'' + ev.id + '\', \'' + escapeHtml(status) + '\')" style="flex: 2; background: ' + (isPending ? '#16a34a' : '#2563eb') + '; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">' +
-              (isPending ? '✅ 승인 및 게시' : '💾 수정 내용 저장') +
+            '<button onclick="approveOrSaveEvent(\'' + ev.id + '\', \'' + escapeHtml(rawStatus) + '\')" style="flex: 2; background: ' + (rawStatus === 'pending' ? '#16a34a' : '#2563eb') + '; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">' +
+              (rawStatus === 'pending' ? '✅ 승인 및 게시' : '💾 수정 내용 저장') +
             '</button>' +
             '<button onclick="deleteEvent(\'' + ev.id + '\')" style="flex: 1; background: #dc2626; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">' +
               '🗑️ 삭제' +
