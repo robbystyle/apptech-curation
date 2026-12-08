@@ -364,29 +364,32 @@
     }
 
     async function approveOrSaveEvent(eventId, currentStatus) {
-      const refCode = document.getElementById('edit-referral-code-' + eventId).value.trim();
-      const updateData = {
-        category: document.getElementById('edit-category-' + eventId).value,
-        title: document.getElementById('edit-title-' + eventId).value,
-        reward: document.getElementById('edit-reward-' + eventId).value,
-        summary: document.getElementById('edit-summary-' + eventId).value,
-        referral_code: refCode || null,
-        end_date: document.getElementById('edit-end-date-' + eventId).value || null,
-        url: document.getElementById('edit-link-' + eventId).value
-      };
+     const refCode = document.getElementById('edit-referral-code-' + eventId).value.trim();
+     const endDateVal = document.getElementById('edit-end-date-' + eventId).value || null;
+     const updateData = {
+       category: document.getElementById('edit-category-' + eventId).value,
+       title: document.getElementById('edit-title-' + eventId).value,
+       reward: document.getElementById('edit-reward-' + eventId).value,
+       summary: document.getElementById('edit-summary-' + eventId).value,
+       referral_code: refCode || null,
+       end_date: endDateVal,
+       url: document.getElementById('edit-link-' + eventId).value
+  };
 
-      if (currentStatus === 'pending') {
-        updateData.status = 'active';
-      }
+  const isFutureOrNoEndDate = !endDateVal || endDateVal >= getTodayKst();
+  if (currentStatus === 'pending' || (currentStatus === 'expired' && isFutureOrNoEndDate)) {
+    updateData.status = 'active';
+  }
 
-      const { error } = await db.from('events').update(updateData).eq('id', eventId);
-      if (error) {
-        alert('처리 실패: ' + error.message);
-      } else {
-        alert('성공적으로 반영되었습니다!');
-        loadAdminEvents();
-      }
-    }
+  const { error } = await db.from('events').update(updateData).eq('id', eventId);
+  if (error) {
+    alert('처리 실패: ' + error.message);
+  } else {
+    alert('성공적으로 반영되었습니다!');
+    loadAdminEvents();
+  }
+}
+
 
     async function deleteEvent(eventId) {
       if (!confirm('정말 이 이벤트를 삭제하시겠습니까?')) return;
