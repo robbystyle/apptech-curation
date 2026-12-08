@@ -138,10 +138,12 @@
       }).format(new Date());
     }
 
-    // DB의 status 값과 무관하게 마감일(end_date)이 오늘(KST)보다 지났으면 화면상 'expired'로 취급
+    // 이미 게시된(active / published) 글만 마감일 경과 시 expired로 취급하고,
+    // 아직 승인 전인 pending 글은 마감일이 과거여도 pending 유지
     function getEffectiveStatus(ev) {
       const rawStatus = ev.status || 'pending';
       if (rawStatus === 'expired') return 'expired';
+      if (rawStatus === 'pending') return 'pending';
       if (ev.end_date) {
         const dateOnly = String(ev.end_date).split('T')[0];
         if (dateOnly && dateOnly < getTodayKst()) {
