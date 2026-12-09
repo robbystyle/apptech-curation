@@ -32,6 +32,45 @@
   .tabs::-webkit-scrollbar { display: none; }
   .tab { padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; background: #f1f2f6; color: var(--sub); border: none; white-space: nowrap; cursor: pointer; }
   .tab.active { background: var(--primary); color: #fff; }
+
+  /* 📢 텔레그램 채널 구독 유도 배너 */
+  .tg-promo-wrap { padding: 14px 16px 0; }
+  .tg-promo-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 100%);
+    border: 1px solid #bae6fd;
+    border-radius: 14px;
+    padding: 13px 15px;
+    box-shadow: 0 3px 10px rgba(2, 132, 199, 0.06);
+  }
+  .tg-promo-text {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.45;
+    word-break: keep-all;
+  }
+  .tg-promo-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #0088cc;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 9px 13px;
+    border-radius: 10px;
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0, 136, 204, 0.25);
+    transition: background 0.15s ease, transform 0.15s ease;
+  }
+  .tg-promo-btn:hover { background: #0077b5; }
+  .tg-promo-btn:active { transform: scale(0.97); }
   
   .feed { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
   .card { background: var(--card); border-radius: 16px; padding: 18px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); display: flex; flex-direction: column; }
@@ -63,6 +102,10 @@
   .btn-install-now { display: none; background: var(--primary); color: #fff; border: none; border-radius: 7px; padding: 6px 9px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
   .btn-install-close { background: transparent; color: #94a3b8; border: none; font-size: 16px; padding: 4px 6px; cursor: pointer; line-height: 1; }
 
+  @media (max-width: 360px) {
+    .tg-promo-banner { flex-direction: column; align-items: stretch; text-align: center; }
+  }
+
   /* 💻 태블릿 및 PC 넓은 화면 반응형 레이아웃 */
   @media (min-width: 768px) {
     body {
@@ -84,8 +127,21 @@
       padding: 14px 28px;
       gap: 10px;
     }
+    .tg-promo-wrap {
+      padding: 20px 0 0;
+    }
+    .tg-promo-banner {
+      padding: 15px 22px;
+    }
+    .tg-promo-text {
+      font-size: 14px;
+    }
+    .tg-promo-btn {
+      font-size: 13px;
+      padding: 10px 16px;
+    }
     .feed {
-      padding: 22px 0;
+      padding: 20px 0;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 18px;
@@ -127,6 +183,18 @@
     <button class="tab" data-cat="특가핫딜">특가핫딜</button>
   </div>
 </div>
+
+<!-- 📢 텔레그램 채널 구독 유도 배너 -->
+<section class="tg-promo-wrap" aria-label="텔레그램 실시간 알림 안내">
+  <div class="tg-promo-banner">
+    <div class="tg-promo-text">
+      📢 매일 올라오는 꿀 앱테크를 가장 빠르게 확인하려면?
+    </div>
+    <a class="tg-promo-btn" href="https://t.me/my_apptech" target="_blank" rel="noopener noreferrer">
+      텔레그램 실시간 알림 받기
+    </a>
+  </div>
+</section>
 
 <main class="feed" id="feed">
   <div class="empty">실시간 혜택을 불러오는 중입니다...</div>
