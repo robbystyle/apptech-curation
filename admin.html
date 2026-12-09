@@ -359,12 +359,13 @@
           '<label style="font-size: 11px; font-weight: bold; color: #555;">링크 (URL)</label>' +
           '<input type="text" id="edit-link-' + ev.id + '" value="' + escapeHtml(linkUrl) + '" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
 
-          <div style="margin: 10px 0 6px;">
-  <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px;">
-    <input type="checkbox" id="resend-telegram-${eventId}" />
-    <span>중요 수정사항 텔레그램 재발송</span>
-  </label>
-</div>
+                    '<div style="margin: 10px 0 6px;">' +
+            '<label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px;">' +
+              '<input type="checkbox" id="resend-telegram-' + ev.id + '" />' +
+              '<span>중요 수정사항 텔레그램 재발송</span>' +
+            '</label>' +
+          '</div>' +
+          
 
 
           '<div style="display: flex; gap: 8px;">' +
