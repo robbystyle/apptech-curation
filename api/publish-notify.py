@@ -71,10 +71,7 @@ def _send_telegram(client: httpx.Client, bot_token: str, channel_id: str, text: 
 
 def _build_detail_url(base_url: str, event: dict, event_id: str) -> str:
     clean_base = base_url.rstrip("/")
-    slug = str(event.get("slug") or "").strip()
-    if slug:
-        return f"{clean_base}/events/{slug}"
-    return f"{clean_base}/events/{event_id}"
+    return f"{clean_base}/?id={event_id}"
 
 
 def _build_blog_draft(event: dict, detail_url: str, channel_url: str) -> str:
