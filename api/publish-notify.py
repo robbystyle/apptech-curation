@@ -159,11 +159,36 @@ class handler(BaseHTTPRequestHandler):
                 already_sent = bool(event.get("telegram_sent"))
 
                 telegram_sent_now = False
-                if not already_sent:
-                    msg_text = f"{title}\n\n{detail_url}"
+                                resend_telegram = bool(
+                    body.get("resend_telegram") or body.get("force_resend")
+                )
+                should_send_telegram = (not already_sent) or resend_telegram
+
+                telegram_sent_now = False
+                if should_send_telegram:
+                    prefix = "[수정 안내] " if already_sent else ""
+                    msg_text = f"{prefix}{title}\n\n{detail_url}"
                     _send_telegram(client, bot_token, channel_id, msg_text)
                     _mark_telegram_sent(client, supabase_url, service_key, event_id)
                     telegram_sent_now = True
+
+                blog_draft = _build_blog_draft(event, detail_url, channel_url)
+
+                _send_json(
+                    self,
+                    200,
+                    {
+                        "ok": True,
+                        "event_id": event_id,
+                        "title": title,
+                        "detail_url": detail_url,
+                        "telegram_sent": True,
+                        "telegram_sent_now": telegram_sent_now,
+                        "already_sent": already_sent,
+                        "blog_draft": blog_draft,
+                    },
+                )
+
 
                 blog_draft = _build_blog_draft(event, detail_url, channel_url)
 
