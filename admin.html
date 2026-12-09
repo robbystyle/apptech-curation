@@ -82,7 +82,7 @@
       <div id="manual-register-section" style="margin-top: 40px; padding-top: 20px; border-top: 2px dashed #ccc;">
         <h3>✍️ 새 이벤트 직접 등록 (즉시 게시)</h3>
         <div style="background: #ffffff; padding: 20px; border-radius: 8px; border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-          
+
           <label style="font-size: 12px; font-weight: bold; color: #555;">카테고리 선택</label>
           <select id="manual-category" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
             <option value="100%즉시지급">100%즉시지급</option>
@@ -94,15 +94,15 @@
           <input type="text" id="manual-title" placeholder="제목" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
           <input type="text" id="manual-reward" placeholder="강조 혜택 (예: 1,000P 지급 / 정답 공유)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
           <textarea id="manual-summary" placeholder="참여 방법 요약 (퀴즈인 경우 [정답]과 [참여 경로] 포함)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; height: 80px; box-sizing: border-box;"></textarea>
-          
+
           <label style="font-size: 12px; font-weight: bold; color: #555;">추천인 코드 (입력 시 메인 화면에 복사 버튼 표시)</label>
           <input type="text" id="manual-referral-code" placeholder="추천인 코드 (없으면 비워두세요)" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
 
           <label style="font-size: 12px; font-weight: bold; color: #555;">마감일 설정</label>
           <input type="date" id="manual-end-date" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
-          
+
           <input type="text" id="manual-link" placeholder="이벤트/초대 링크 (https://...)" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
-          
+
           <button onclick="submitManualEvent()" style="width: 100%; background: #1f2937; color: white; padding: 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">
             즉시 게시하기
           </button>
@@ -122,8 +122,14 @@
     const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
+    // ⚙️ 텔레그램 발송 및 블로그 복붙용 글 생성 백엔드 주소 (배포 주소로 변경)
+    const PUBLISH_NOTIFY_API_URL = 'https://apptech-curation.vercel.app/api/publish-notify';
+    // ⚙️ 웹앱 상세페이지 URL 생성용 기본 도메인 (실제 웹앱 도메인으로 변경)
+    const WEBAPP_BASE_URL = https://apptech-curation.vercel.app;
+
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let allEvents = [];
+    const blogDraftCache = {};
 
     function escapeHtml(str) {
       if (!str) return '';
@@ -143,8 +149,6 @@
       }).format(new Date());
     }
 
-    // 이미 게시된(active / published) 글만 마감일 경과 시 expired로 취급하고,
-    // 아직 승인 전인 pending 글은 마감일이 과거여도 pending 유지
     function getEffectiveStatus(ev) {
       const rawStatus = ev.status || 'pending';
       if (rawStatus === 'expired') return 'expired';
@@ -211,26 +215,25 @@
     }
 
     async function loadInstallStats() {
-    const badge = document.getElementById('install-stats-badge');
-    if (!badge) return;
+      const badge = document.getElementById('install-stats-badge');
+      if (!badge) return;
 
-    try {
-    const { data, error } = await db
-      .from('app_installs')
-      .select('device_id');
+      try {
+        const { data, error } = await db
+          .from('app_installs')
+          .select('device_id');
 
-    if (error) {
-      badge.textContent = `통계 에러: ${error.message || JSON.stringify(error)}`;
-      return;
+        if (error) {
+          badge.textContent = `통계 에러: ${error.message || JSON.stringify(error)}`;
+          return;
+        }
+
+        const count = Array.isArray(data) ? data.length : 0;
+        badge.textContent = `📱 홈 화면 추가(단골) 기기: ${count}명`;
+      } catch (err) {
+        badge.textContent = `통계 예외: ${err && err.message ? err.message : String(err)}`;
+      }
     }
-
-    const count = Array.isArray(data) ? data.length : 0;
-    badge.textContent = `📱 홈 화면 추가(단골) 기기: ${count}명`;
-  } catch (err) {
-    badge.textContent = `통계 예외: ${err && err.message ? err.message : String(err)}`;
-  }
-}
-
 
     async function loadAdminEvents() {
       loadInstallStats();
@@ -254,7 +257,7 @@
         }
 
         allEvents = data || [];
-        
+
         if (allEvents.length === 0) {
           container.innerHTML = '<div style="background: #e0f2fe; color: #0369a1; padding: 15px; border-radius: 8px; font-weight: bold;">ℹ️ 테이블(events)에 데이터가 0개입니다. (크롤러가 적재한 데이터를 확인해주세요.)</div>';
           return;
@@ -308,6 +311,7 @@
         const effectiveStatus = getEffectiveStatus(ev);
         const isExpired = effectiveStatus === 'expired';
         const isPending = !isExpired && effectiveStatus === 'pending';
+        const tgSent = Boolean(ev.telegram_sent);
 
         let statusColor = '#16a34a';
         if (isExpired) statusColor = '#dc2626';
@@ -317,10 +321,15 @@
         const linkUrl = ev.url || ev.link || '#';
         const endDateVal = ev.end_date ? String(ev.end_date).split('T')[0] : '';
         const refCodeVal = ev.referral_code || '';
+        const cachedBlog = blogDraftCache[ev.id] || '';
 
         card.innerHTML =
-          '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">' +
-            '<div style="font-size: 11px; font-weight: bold; color: ' + statusColor + ';">현재 상태: [ ' + escapeHtml(effectiveStatus.toUpperCase()) + ' ]' + (isExpired && rawStatus !== 'expired' ? ' (마감일 경과)' : '') + '</div>' +
+          '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px; flex-wrap: wrap;">' +
+            '<div style="font-size: 11px; font-weight: bold; color: ' + statusColor + ';">' +
+              '상태: [ ' + escapeHtml(effectiveStatus.toUpperCase()) + ' ]' +
+              (isExpired && rawStatus !== 'expired' ? ' (마감일 경과)' : '') +
+              ' · 텔레그램: ' + (tgSent ? '<span style="color:#0284c7;">발송완료</span>' : '<span style="color:#6b7280;">미발송</span>') +
+            '</div>' +
             (linkUrl !== '#' ? '<a href="' + escapeHtml(linkUrl) + '" target="_blank" rel="noopener" style="font-size: 12px; background: #e0f2fe; color: #0284c7; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">🔗 원본 링크 방문</a>' : '') +
           '</div>' +
 
@@ -351,45 +360,144 @@
           '<input type="text" id="edit-link-' + ev.id + '" value="' + escapeHtml(linkUrl) + '" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
 
           '<div style="display: flex; gap: 8px;">' +
-            '<button onclick="approveOrSaveEvent(\'' + ev.id + '\', \'' + escapeHtml(rawStatus) + '\')" style="flex: 2; background: ' + (rawStatus === 'pending' ? '#16a34a' : '#2563eb') + '; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">' +
-              (rawStatus === 'pending' ? '✅ 승인 및 게시' : '💾 수정 내용 저장') +
+            '<button id="publish-btn-' + ev.id + '" onclick="publishFinalEvent(\'' + ev.id + '\')" style="flex: 2; background: #16a34a; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">' +
+              '🚀 최종 게시' +
             '</button>' +
             '<button onclick="deleteEvent(\'' + ev.id + '\')" style="flex: 1; background: #dc2626; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">' +
               '🗑️ 삭제' +
             '</button>' +
+          '</div>' +
+
+          '<div id="blog-box-' + ev.id + '" style="display: ' + (cachedBlog ? 'block' : 'none') + '; margin-top: 12px; padding: 12px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px;">' +
+            '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">' +
+              '<span style="font-size: 12px; font-weight: bold; color: #111827;">📝 블로그 복붙용 글</span>' +
+              '<button type="button" onclick="copyBlogDraft(\'' + ev.id + '\')" style="background: #2563eb; color: white; border: none; padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer;">' +
+                '블로그 글 복사' +
+              '</button>' +
+            '</div>' +
+            '<textarea id="blog-text-' + ev.id + '" readonly style="width: 100%; height: 150px; padding: 8px; font-size: 12px; line-height: 1.5; border: 1px solid #d1d5db; border-radius: 4px; box-sizing: border-box; background: #fff;">' + escapeHtml(cachedBlog) + '</textarea>' +
+            '<div id="blog-feedback-' + ev.id + '" style="font-size: 11px; color: #059669; font-weight: bold; margin-top: 4px;"></div>' +
           '</div>';
 
         container.appendChild(card);
       });
     }
 
-    async function approveOrSaveEvent(eventId, currentStatus) {
-     const refCode = document.getElementById('edit-referral-code-' + eventId).value.trim();
-     const endDateVal = document.getElementById('edit-end-date-' + eventId).value || null;
-     const updateData = {
-       category: document.getElementById('edit-category-' + eventId).value,
-       title: document.getElementById('edit-title-' + eventId).value,
-       reward: document.getElementById('edit-reward-' + eventId).value,
-       summary: document.getElementById('edit-summary-' + eventId).value,
-       referral_code: refCode || null,
-       end_date: endDateVal,
-       url: document.getElementById('edit-link-' + eventId).value
-  };
+    async function publishFinalEvent(eventId) {
+      const btn = document.getElementById('publish-btn-' + eventId);
+      const title = document.getElementById('edit-title-' + eventId).value.trim();
+      const reward = document.getElementById('edit-reward-' + eventId).value.trim();
+      const summary = document.getElementById('edit-summary-' + eventId).value.trim();
+      const refCode = document.getElementById('edit-referral-code-' + eventId).value.trim();
+      const endDateVal = document.getElementById('edit-end-date-' + eventId).value || null;
+      const category = document.getElementById('edit-category-' + eventId).value;
+      const linkVal = document.getElementById('edit-link-' + eventId).value.trim();
 
-  const isFutureOrNoEndDate = !endDateVal || endDateVal >= getTodayKst();
-  if (currentStatus === 'pending' || (currentStatus === 'expired' && isFutureOrNoEndDate)) {
-    updateData.status = 'active';
-  }
+      if (!title) {
+        alert('제목을 입력해 주세요.');
+        return;
+      }
 
-  const { error } = await db.from('events').update(updateData).eq('id', eventId);
-  if (error) {
-    alert('처리 실패: ' + error.message);
-  } else {
-    alert('성공적으로 반영되었습니다!');
-    loadAdminEvents();
-  }
-}
+      btn.disabled = true;
+      btn.textContent = '처리 중...';
 
+      try {
+        // 1. Supabase events 테이블 저장 및 게시 상태('active') 반영
+        const updateData = {
+          category: category,
+          title: title,
+          reward: reward,
+          summary: summary,
+          referral_code: refCode || null,
+          end_date: endDateVal,
+          url: linkVal,
+          status: 'active'
+        };
+
+        const { error: dbError } = await db
+          .from('events')
+          .update(updateData)
+          .eq('id', eventId);
+
+        if (dbError) {
+          throw new Error('DB 저장 실패: ' + dbError.message);
+        }
+
+        // 2. 백엔드 호출: 텔레그램 중복 방지 발송 + 블로그 복붙용 글 생성
+        const detailUrl = `${WEBAPP_BASE_URL}/?id=${encodeURIComponent(eventId)}`;
+        const res = await fetch(PUBLISH_NOTIFY_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event_id: String(eventId),
+            title: title,
+            summary: summary,
+            reward: reward,
+            referral_code: refCode,
+            detail_url: detailUrl
+          })
+        });
+
+        const result = await res.json();
+        if (!res.ok || !result.ok) {
+          throw new Error(result.detail || '텔레그램/블로그 처리 실패');
+        }
+
+        blogDraftCache[eventId] = result.blog_post || '';
+        const blogBox = document.getElementById('blog-box-' + eventId);
+        const blogTextarea = document.getElementById('blog-text-' + eventId);
+        const feedback = document.getElementById('blog-feedback-' + eventId);
+
+        if (blogBox && blogTextarea) {
+          blogTextarea.value = result.blog_post || '';
+          blogBox.style.display = 'block';
+        }
+
+        const tgMsg = result.telegram_status === 'sent'
+          ? '텔레그램(@my_apptech) 발송 완료!'
+          : '이미 발송된 글이라 텔레그램 중복 발송은 생략되었습니다.';
+
+        if (feedback) {
+          feedback.textContent = `최종 게시 완료 · ${tgMsg}`;
+        }
+
+        alert(`최종 게시 완료!\n${tgMsg}\n아래 [블로그 글 복사] 버튼으로 바로 복사하세요.`);
+
+        // 로컬 캐시 동기화
+        allEvents = allEvents.map(ev => {
+          if (String(ev.id) === String(eventId)) {
+            return {
+              ...ev,
+              ...updateData,
+              telegram_sent: true
+            };
+          }
+          return ev;
+        });
+      } catch (err) {
+        alert('오류: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 최종 게시';
+      }
+    }
+
+    async function copyBlogDraft(eventId) {
+      const textarea = document.getElementById('blog-text-' + eventId);
+      const feedback = document.getElementById('blog-feedback-' + eventId);
+      if (!textarea) return;
+
+      try {
+        await navigator.clipboard.writeText(textarea.value);
+      } catch {
+        textarea.select();
+        document.execCommand('copy');
+      }
+
+      if (feedback) {
+        feedback.textContent = '✅ 블로그 글이 클립보드에 복사되었습니다!';
+      }
+    }
 
     async function deleteEvent(eventId) {
       if (!confirm('정말 이 이벤트를 삭제하시겠습니까?')) return;
@@ -397,6 +505,7 @@
       if (error) {
         alert('삭제 실패: ' + error.message);
       } else {
+        delete blogDraftCache[eventId];
         alert('삭제되었습니다.');
         loadAdminEvents();
       }
