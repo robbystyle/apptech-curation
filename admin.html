@@ -483,21 +483,50 @@
     }
 
     async function copyBlogDraft(eventId) {
-      const textarea = document.getElementById('blog-text-' + eventId);
-      const feedback = document.getElementById('blog-feedback-' + eventId);
-      if (!textarea) return;
+  const textarea = document.getElementById('blog-text-' + eventId);
+  const feedback = document.getElementById('blog-feedback-' + eventId);
+  if (!textarea) return;
 
-      try {
-        await navigator.clipboard.writeText(textarea.value);
-      } catch {
-        textarea.select();
-        document.execCommand('copy');
-      }
-
-      if (feedback) {
-        feedback.textContent = '✅ 블로그 글이 클립보드에 복사되었습니다!';
-      }
+  const text = (textarea.value || '').trim();
+  if (!text) {
+    if (feedback) {
+      feedback.textContent = '⚠️ 복사할 블로그 글이 비어 있습니다. 먼저 [최종 게시]를 눌러주세요.';
     }
+    return;
+  }
+
+  let copied = false;
+
+  // 1) 모바일/웹뷰에서 안정적인 textarea 선택 + execCommand('copy') 우선 시도
+  try {
+    const prevReadOnly = textarea.readOnly;
+    textarea.readOnly = false;
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+    copied = Boolean(document.execCommand('copy'));
+    textarea.readOnly = prevReadOnly;
+  } catch (_) {
+    copied = false;
+  }
+
+  // 2) 위 방식이 안 될 경우 Clipboard API 시도
+  if (!copied && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch (_) {
+      copied = false;
+    }
+  }
+
+  if (feedback) {
+    feedback.textContent = copied
+      ? '✅ 블로그 글이 클립보드에 복사되었습니다!'
+      : '⚠️ 자동 복사가 막혔습니다. 글 상자를 길게 눌러 직접 복사해 주세요.';
+  }
+}
+
 
     async function deleteEvent(eventId) {
       if (!confirm('정말 이 이벤트를 삭제하시겠습니까?')) return;
