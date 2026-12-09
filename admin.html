@@ -122,46 +122,46 @@
     const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
-    // ⚙️ 텔레그램 발송 및 블로그 복붙용 글 생성 백엔드 주소 (배포 주소로 변경)
+    // ⚙️ 텔레그램 발송 및 블로그 복붙용 글 생성 백엔드 주소
     const PUBLISH_NOTIFY_API_URL = 'https://apptech-curation.vercel.app/api/publish-notify';
-    // ⚙️ 웹앱 상세페이지 URL 생성용 기본 도메인 (실제 웹앱 도메인으로 변경)
+    // ⚙️ 웹앱 상세페이지 URL 생성용 기본 도메인
     const WEBAPP_BASE_URL = 'https://apptech-curation.vercel.app';
     // ⚙️ 텔레그램 채널 주소
     const TELEGRAM_CHANNEL_URL = 'https://t.me/my_apptech';
 
-    // 📝 랜덤 문장 조합 풀 (유사문서 방지용)
+    // 📝 700~900자 블로그 포스팅용 문단 블록 풀 (유사문서 방어 및 체류시간 보강)
     const BLOG_INTROS = [
-      "안녕하세요! 오늘도 놓치면 아쉬운 알짜 혜택 소식을 빠르게 정리해 왔어요.",
-      "매일 챙기는 작은 습관이 쏠쏠한 보상으로 돌아오는 오늘의 혜택 안내입니다.",
-      "바쁜 일상 속에서도 잠깐 시간 내어 챙겨볼 만한 실속 정보를 모아봤습니다.",
-      "선착순이나 예산 소진 전에 먼저 확인해 두시면 좋은 이벤트 소식 전해드려요.",
-      "오늘 확인해 본 혜택 중 참여 조건과 리워드가 눈에 띄는 내용을 공유합니다.",
-      "가볍게 참여하고 알뜰하게 보상 챙길 수 있는 오늘의 핵심 소식입니다.",
-      "기다렸던 혜택이나 신규 이벤트를 찾고 계셨다면 이번 내용도 꼭 체크해 보세요.",
-      "복잡한 설명은 줄이고 핵심만 쏙 골라 오늘의 혜택 정보를 정리했습니다.",
-      "작은 혜택이라도 꾸준히 모으면 꽤 쏠쏠하죠. 오늘 공유할 내용 살펴보세요.",
-      "지금 바로 확인해 보면 좋을 따끈따끈한 혜택 소식을 깔끔하게 정리했습니다."
+      "안녕하세요! 오늘도 바쁜 하루 속에서 잠깐 시간 내어 챙길 수 있는 알짜 혜택 소식을 빠르게 정리해 왔습니다.\n요즘 생활비나 커피값 한 잔이라도 아끼려는 분들이 많아지면서, 참여 방법이 간단하면서도 보상이 확실한 이벤트가 특히 인기가 높은데요.\n오늘 소개해 드릴 내용 역시 조건과 참여 절차가 명확해서 한 번쯤 꼭 살펴보실 만한 정보입니다.",
+      "매일 조금씩 챙기는 작은 습관이 모이면 생각보다 꽤 쏠쏠한 보상으로 돌아오곤 합니다.\n오늘 확인해 본 다양한 프로모션과 앱테크 소식 중에서도 혜택 규모나 참여 난이도 면에서 눈에 띄는 내용을 골라 정리해 봤어요.\n복잡한 설명은 덜어내고 꼭 필요한 핵심 포인트만 깔끔하게 안내해 드릴게요.",
+      "하루에도 수많은 이벤트와 프로모션이 올라오지만, 막상 직접 찾아보려면 조건이 까다롭거나 이미 종료된 경우도 적지 않습니다.\n그래서 오늘 바로 참여 가능하고 실속 있게 혜택을 챙길 수 있는 핵심 정보를 한눈에 보기 쉽게 모아봤습니다.\n아래 요약 내용과 참여 방법을 천천히 확인해 보시고 놓치지 말고 챙겨보세요!",
+      "선착순 혜택이나 예산 소진형 프로모션은 타이밍이 무엇보다 중요하죠.\n조금만 늦어도 혜택이 축소되거나 조기 마감되는 경우가 많아서, 소식을 접했을 때 빠르게 확인해 두는 것이 유리합니다.\n오늘 정리해 드리는 내용도 조건이 맞는지 먼저 체크해 보시고 알뜰하게 활용해 보세요.",
+      "기다렸던 혜택이나 신규 가입·참여 리워드를 찾고 계셨다면 이번 소식도 눈여겨보실 만합니다.\n초보자분들도 어렵지 않게 따라갈 수 있도록 핵심 혜택과 참여 순서, 꼭 확인해야 할 기준까지 함께 정리했습니다.\n잠깐 시간 내어 읽어보시면 훨씬 수월하게 혜택을 챙기실 수 있을 거예요.",
+      "소소하지만 확실한 보상을 챙길 수 있는 오늘의 실속 정보 안내입니다.\n요즘처럼 물가 부담이 클 때는 이런 이벤트나 포인트 혜택을 하나씩 챙기는 재미가 쏠쏠한데요.\n본인에게 해당되는 조건인지 가볍게 살펴보시고 기분 좋은 혜택 받아 가시길 바랍니다.",
+      "오늘도 놓치면 아쉬운 따끈따끈한 혜택 소식을 깔끔하게 정리해 공유합니다.\n일일이 여러 페이지를 돌아다니며 찾을 필요 없이, 핵심 요약부터 참여 링크까지 한 번에 확인하실 수 있도록 구성했어요.\n아래 안내 사항을 참고하셔서 빠르고 정확하게 참여해 보세요!",
+      "틈틈이 스마트폰으로 챙길 수 있는 실속형 이벤트 정보를 찾고 계신 분들을 위해 준비했습니다.\n참여 조건이 명확하고 혜택 안내가 분명한 소식 위주로 선별해서 정리해 드리고 있는데요.\n이번 내용 역시 참여 전 체크포인트까지 함께 담아두었으니 끝까지 확인해 보세요.",
+      "작은 혜택이라도 꾸준히 모으다 보면 어느새 꽤 든든한 보상이 되곤 합니다.\n오늘 공유해 드리는 이벤트 역시 참여 방법이 직관적이라 부담 없이 도전해 볼 수 있는 소식인데요.\n핵심 내용과 유의사항을 미리 확인하시고 조건에 맞게 알차게 챙겨보세요!",
+      "지금 바로 확인해 보면 좋을 오늘의 추천 혜택 소식을 정리했습니다.\n이벤트마다 지급 방식이나 참여 대상 기준이 조금씩 다르기 때문에, 시작 전에 핵심 조건을 먼저 파악해 두는 것이 중요합니다.\n아래 정리된 가이드를 참고하셔서 착오 없이 혜택을 수령해 보세요!"
     ];
 
     const BLOG_CAUTIONS = [
-      "※ 이벤트 참여 조건, 지급 방식, 대상 기준은 진행 상황에 따라 달라질 수 있으니 참여 전 안내를 한 번 더 확인해 주세요.",
-      "※ 준비된 혜택이나 예산이 소진되면 별도 안내 없이 조기 종료될 수 있습니다.",
-      "※ 계정 상태나 기존 참여 이력에 따라 대상에서 제외될 수 있으니 유의사항을 꼭 체크하세요.",
-      "※ 링크 이동 후 실제 이벤트 페이지에 표시된 최신 기준과 일정을 최종 확인하시기 바랍니다.",
-      "※ 혜택 수령 방법과 마감 기한을 놓치지 않도록 참여 단계를 차근차근 따라가 주세요."
+      "📌 참여 전 꼭 확인해야 할 체크포인트\n- 이벤트 참여 조건, 리워드 지급 방식, 대상 기준은 운영사 사정에 따라 예고 없이 변경될 수 있습니다.\n- 기존 가입 이력이나 계정 상태, 참여 기기 환경에 따라 대상에서 제외될 수 있으니 상세 안내를 먼저 확인해 주세요.\n- 준비된 예산이나 선착순 물량이 소진될 경우 조기 종료될 수 있으므로 가급적 빠른 확인을 권장합니다.",
+      "📌 원활한 혜택 수령을 위한 안내사항\n- 링크 이동 후 실제 이벤트 페이지에 표시된 최신 기준과 참여 단계를 반드시 최종 확인하시기 바랍니다.\n- 추천인 코드나 필수 입력 항목이 있는 경우, 참여 과정에서 누락되지 않도록 정확히 입력했는지 한 번 더 점검해 주세요.\n- 리워드 지급 시점과 유효기간은 이벤트별로 다를 수 있으니 안내 문구를 꼼꼼히 체크하세요.",
+      "📌 놓치기 쉬운 유의사항 정리\n- 동일 명의 다계정 참여나 비정상적인 경로 이용 시 혜택 지급이 제한될 수 있습니다.\n- 통신 환경이나 브라우저 설정에 따라 페이지 이동이 원활하지 않을 수 있으니 공식 앱 또는 기본 브라우저 이용을 추천합니다.\n- 마감일 이전이라도 선착순 마감 조건이 걸린 경우 조기 종료될 수 있는 점 참고해 주세요.",
+      "📌 참여 전 1분 점검 가이드\n- 본인이 신규 대상인지, 기존 회원도 참여 가능한 이벤트인지 가장 먼저 확인하면 시간을 아낄 수 있습니다.\n- 미션 수행이나 조건 달성 후에는 지급 내역이나 참여 완료 여부를 꼭 확인해 두시는 것이 안전합니다.\n- 세부 규정이나 변경 사항은 아래 상세 안내 페이지에서 가장 최신 정보로 확인하실 수 있습니다.",
+      "📌 알뜰하게 혜택 챙기는 실전 팁\n- 이벤트 참여 전 약관 및 필수 동의 항목을 확인하되, 불필요한 유료 결제나 원치 않는 부가 서비스가 포함되지 않았는지 살펴보세요.\n- 정해진 기간 내에 조건을 완료해야 정상 지급되므로 마감 일정을 미리 체크해 두시는 것이 좋습니다.\n- 아래 링크를 통해 상세 내용을 확인하신 뒤 순서대로 차근차근 진행해 보세요."
     ];
 
     const BLOG_OUTROS = [
-      "오늘도 알뜰한 하루 보내시고, 유용한 혜택은 미리미리 챙겨보세요!",
-      "필요하신 분들께 도움이 되었길 바라며, 저는 또 새로운 소식으로 찾아올게요.",
-      "조건이 맞는지 가볍게 확인해 보시고 기분 좋은 혜택 받아 가시길 응원합니다.",
-      "오늘 공유한 정보가 조금이나마 도움이 되셨다면 저장해 두셨다가 활용해 보세요.",
-      "꾸준히 챙기는 습관이 가장 큰 힘이 됩니다. 오늘도 행복한 하루 되세요!",
-      "마감 전에 잊지 말고 확인해 보시고 쏠쏠한 결과 이어가시길 바랍니다.",
-      "더 알찬 소식으로 빠르게 돌아올 테니 오늘 하루도 활기차게 보내세요.",
-      "궁금한 점은 상세 페이지 안내를 참고하시고, 기분 좋은 혜택 챙기시길 바랍니다.",
-      "오늘 하루도 알차게 채워가시길 바라며, 유익한 혜택 소식은 계속 이어집니다.",
-      "가볍게 살펴보시고 본인에게 맞는 혜택이라면 꼭 알차게 활용해 보세요!"
+      "오늘 정리해 드린 정보가 알뜰한 하루를 보내시는 데 조금이나마 도움이 되었길 바랍니다.\n유용한 혜택이나 마감 임박 소식은 놓치지 않도록 미리 확인해 두시면 훨씬 편리하게 챙기실 수 있어요.\n저는 또 실속 있고 정확한 새로운 소식으로 빠르게 다시 찾아오겠습니다. 오늘도 기분 좋은 하루 보내세요!",
+      "바쁜 일상 속에서도 작은 혜택 하나씩 챙기는 즐거움이 함께하시길 응원합니다.\n참여 조건이 맞는지 가볍게 확인해 보시고, 기분 좋은 결과로 이어지길 바랄게요.\n앞으로도 꼭 필요한 핵심 정보만 쏙쏙 골라 정리해 드릴 테니 자주 들러주세요!",
+      "필요하신 분들께 실질적인 도움이 되는 정보였길 바라며 오늘의 포스팅을 마칩니다.\n마감 전에 잊지 말고 상세 내용을 확인해 보시고, 본인에게 맞는 혜택이라면 꼭 알차게 활용해 보세요.\n더 알찬 소식으로 곧 다시 인사드리겠습니다. 늘 건강하고 행복한 하루 되세요!",
+      "오늘 공유해 드린 내용이 도움이 되셨다면 나중에 다시 찾기 쉽도록 저장해 두셨다가 활용해 보세요.\n꾸준히 챙기는 습관이 쌓이면 생각보다 큰 만족으로 돌아오곤 합니다.\n다음에도 놓치기 아까운 알짜 혜택 소식들을 깔끔하게 정리해서 전해드리겠습니다!",
+      "조건과 참여 방법만 정확히 알고 시작해도 훨씬 수월하게 혜택을 받아 가실 수 있습니다.\n궁금한 부분은 아래 상세 안내 페이지를 참고하시고, 착오 없이 알뜰하게 챙겨보시길 바랍니다.\n오늘 하루도 활기차고 알차게 채워가시길 응원합니다!",
+      "매일 쏟아지는 수많은 정보 속에서 진짜 실속 있는 소식만 골라 전하려고 노력하고 있습니다.\n오늘 안내해 드린 이벤트 역시 조건이 맞으신다면 부담 없이 참여해 보실 만한 내용이에요.\n앞으로도 유용한 혜택 소식은 계속 이어지니 많은 관심 부탁드립니다!",
+      "잠깐의 관심과 확인이 쏠쏠한 보상으로 이어지는 기분 좋은 하루 되시길 바랍니다.\n주변에 함께 챙기면 좋을 지인분이 있다면 소식을 공유해 보시는 것도 좋겠죠.\n저는 다음 포스팅에서 더욱 유익하고 반가운 혜택 정보로 돌아오겠습니다!",
+      "오늘 정리해 드린 가이드를 참고하셔서 빠르고 깔끔하게 참여해 보시길 바랍니다.\n이벤트 일정이나 세부 조건이 바뀌기 전에 미리 확인해 두시는 것을 추천해 드려요.\n오늘도 알뜰하고 기분 좋은 하루 보내시고, 다음 소식에서 또 뵙겠습니다!",
+      "작은 정보 하나가 일상의 소소한 보탬이 될 수 있도록 앞으로도 핵심만 담아 정리해 드리겠습니다.\n가볍게 살펴보시고 본인에게 꼭 맞는 혜택이라면 놓치지 말고 챙겨보세요.\n언제나 유익한 소식과 함께 찾아뵙겠습니다. 감사합니다!",
+      "오늘의 혜택 정리는 여기까지입니다. 끝까지 읽어주셔서 감사드리며, 좋은 혜택 꼭 챙겨가시길 바랄게요.\n더 빠르고 알찬 소식을 원하신다면 아래 채널 안내도 함께 참고해 보세요.\n내일도 여러분의 일상에 도움이 되는 알짜 정보로 다시 찾아오겠습니다!"
     ];
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -184,15 +184,38 @@
       return t || '새 이벤트';
     }
 
+    function stripLeadingBracketTag(title) {
+      // 제목 맨 앞에 이미 [100%지급] 같은 태그가 있으면 카테고리 태그와 중복되지 않게 분리
+      return String(title || '').replace(/^\[[^\]]+\]\s*/, '').trim();
+    }
+
+    function extractTitleKeywords(title) {
+      const cleaned = String(title || '')
+        .replace(/\[[^\]]*\]/g, ' ')
+        .replace(/[0-9,]+원|[0-9,]+P|[0-9]+%/gi, ' ')
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ');
+
+      const stopWords = new Set(['이벤트', '신규', '지급', '참여', '혜택', '오늘의', '무료', '증정', '선착순', '즉시지급', '특가', '정답', '퀴즈']);
+      const words = cleaned
+        .split(/\s+/)
+        .map(w => w.trim())
+        .filter(w => w.length >= 2 && !stopWords.has(w));
+
+      return [...new Set(words)].slice(0, 3);
+    }
+
     function buildHashtags(eventObj) {
       const catClean = String((eventObj && eventObj.category) || '앱테크')
         .replace(/[^\p{L}\p{N}_]/gu, '');
+      const titleKeywords = extractTitleKeywords(eventObj && eventObj.title);
+
       const tags = [
         '#앱테크',
         '#이벤트정보',
         '#혜택정리',
         '#오늘의혜택',
-        catClean ? `#${catClean}` : '#쏠쏠한정보'
+        catClean ? `#${catClean}` : '#쏠쏠한정보',
+        ...titleKeywords.map(k => `#${k}`)
       ];
       return [...new Set(tags)].join(' ');
     }
@@ -202,7 +225,8 @@
       const caution = pickRandom(BLOG_CAUTIONS);
       const outro = pickRandom(BLOG_OUTROS);
 
-      const cleanTitle = cleanBrokenBracketTitle(meta.title);
+      const fixedTitle = cleanBrokenBracketTitle(meta.title);
+      const bodyTitle = stripLeadingBracketTag(fixedTitle) || fixedTitle;
       const category = String(meta.category || '앱테크').trim();
       const reward = String(meta.reward || '').trim();
       const summary = String(meta.summary || '').trim();
@@ -212,18 +236,24 @@
       const channelUrl = String(meta.channel_url || TELEGRAM_CHANNEL_URL).trim();
 
       const summaryLines = [
-        `[${category}] ${cleanTitle}`
+        `■ [${category}] ${bodyTitle}`,
+        ''
       ];
-      if (reward) summaryLines.push(`- 혜택: ${reward}`);
-      if (summary) summaryLines.push(`- 요약 및 참여 방법: ${summary}`);
-      if (endDate) summaryLines.push(`- 마감일: ${endDate}`);
-      if (refCode) summaryLines.push(`- 추천인 코드: ${refCode}`);
+      if (reward) summaryLines.push(`- 핵심 혜택: ${reward}`);
+      if (summary) summaryLines.push(`- 참여 방법 및 요약: ${summary}`);
+      if (endDate) summaryLines.push(`- 진행 기간 / 마감일: ${endDate}까지`);
+      if (refCode) summaryLines.push(`- 추천인 코드: ${refCode} (입력 시 혜택 적용 여부 확인)`);
+      if (!reward && !summary) {
+        summaryLines.push(`- 상세 참여 조건과 혜택 안내는 아래 공식 안내 링크에서 바로 확인하실 수 있습니다.`);
+      }
 
-      const linkLines = [];
-      if (detailUrl) linkLines.push(`상세 안내 확인하기: ${detailUrl}`);
-      if (channelUrl) linkLines.push(`빠른 소식 텔레그램 채널: ${channelUrl}`);
+      const linkLines = [
+        '▶ 바로가기 및 빠른 소식 안내'
+      ];
+      if (detailUrl) linkLines.push(`- 상세 안내 및 참여하기: ${detailUrl}`);
+      if (channelUrl) linkLines.push(`- 실시간 앱테크 텔레그램 알림방: ${channelUrl}`);
 
-      const hashtags = buildHashtags({ category });
+      const hashtags = buildHashtags({ category, title: fixedTitle });
 
       return [
         intro,
@@ -237,7 +267,7 @@
         outro,
         '',
         hashtags
-      ].filter(line => line !== undefined).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+      ].join('\n').replace(/\n{3,}/g, '\n\n').trim();
     }
 
     function getEventMetaForDraft(eventId, overrides = {}) {
@@ -515,12 +545,12 @@
 
           '<div id="blog-box-' + ev.id + '" style="display: ' + (cachedBlog ? 'block' : 'none') + '; margin-top: 12px; padding: 12px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px;">' +
             '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">' +
-              '<span style="font-size: 12px; font-weight: bold; color: #111827;">📝 블로그 복붙용 글</span>' +
+              '<span style="font-size: 12px; font-weight: bold; color: #111827;">📝 블로그 복붙용 글 (700~900자 확장형)</span>' +
               '<button type="button" onclick="copyBlogDraft(\'' + ev.id + '\')" style="background: #2563eb; color: white; border: none; padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer;">' +
                 '블로그 글 복사' +
               '</button>' +
             '</div>' +
-            '<textarea id="blog-text-' + ev.id + '" readonly style="width: 100%; height: 180px; padding: 8px; font-size: 12px; line-height: 1.5; border: 1px solid #d1d5db; border-radius: 4px; box-sizing: border-box; background: #fff;">' + escapeHtml(cachedBlog) + '</textarea>' +
+            '<textarea id="blog-text-' + ev.id + '" readonly style="width: 100%; height: 220px; padding: 8px; font-size: 12px; line-height: 1.55; border: 1px solid #d1d5db; border-radius: 4px; box-sizing: border-box; background: #fff;">' + escapeHtml(cachedBlog) + '</textarea>' +
             '<div id="blog-feedback-' + ev.id + '" style="font-size: 11px; color: #059669; font-weight: bold; margin-top: 4px;"></div>' +
           '</div>';
 
@@ -593,7 +623,7 @@
           throw new Error(result.error || result.detail || '텔레그램 처리 실패');
         }
 
-        // 3. 메타 정보 저장 및 랜덤 조합 블로그 초안 생성 -> 하단 칸에 즉시 표시
+        // 3. 메타 정보 저장 및 700~900자 랜덤 조합 블로그 초안 생성 -> 하단 칸에 즉시 표시
         const meta = getEventMetaForDraft(eventId, {
           category: category,
           title: title,
@@ -630,7 +660,7 @@
           : '이미 발송된 글이라 텔레그램 중복 발송은 생략되었습니다.';
 
         if (feedback) {
-          feedback.textContent = `최종 게시 완료 · ${tgMsg} (랜덤 조합 생성됨)`;
+          feedback.textContent = `최종 게시 완료 · ${tgMsg} (약 ${draftText.length}자 생성됨)`;
         }
 
         alert(`최종 게시 완료!\n${tgMsg}\n아래 [블로그 글 복사] 버튼으로 바로 복사하세요.`);
@@ -659,7 +689,7 @@
       const feedback = document.getElementById('blog-feedback-' + eventId);
       if (!textarea) return;
 
-      // 복사 버튼 클릭 시마다 새로운 랜덤 문장 조합으로 갱신
+      // 복사 버튼 클릭 시마다 새로운 랜덤 문단 조합으로 갱신
       const meta = getEventMetaForDraft(eventId);
       blogMetaCache[eventId] = meta;
       const freshDraft = buildRandomizedBlogDraft(meta);
@@ -701,7 +731,7 @@
 
       if (feedback) {
         feedback.textContent = copied
-          ? '✅ 새 랜덤 조합 블로그 글이 클립보드에 복사되었습니다!'
+          ? `✅ 새 랜덤 조합 블로그 글(약 ${text.length}자)이 클립보드에 복사되었습니다!`
           : '⚠️ 새 랜덤 조합으로 갱신됐으나 자동 복사가 막혔습니다. 글 상자를 길게 눌러 복사해 주세요.';
       }
     }
