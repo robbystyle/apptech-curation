@@ -155,11 +155,12 @@ class handler(BaseHTTPRequestHandler):
                     or event.get("title")
                     or "새 앱테크 이벤트"
                 ).strip()
-                detail_url = _build_detail_url(webapp_base_url, event, event_id)
+                detail_url = (
+                    str(body.get("detail_url") or "").strip()
+                    or _build_detail_url(webapp_base_url, event, event_id)
+                )
                 already_sent = bool(event.get("telegram_sent"))
-
-                telegram_sent_now = False
-                                resend_telegram = bool(
+                resend_telegram = bool(
                     body.get("resend_telegram") or body.get("force_resend")
                 )
                 should_send_telegram = (not already_sent) or resend_telegram
@@ -171,24 +172,6 @@ class handler(BaseHTTPRequestHandler):
                     _send_telegram(client, bot_token, channel_id, msg_text)
                     _mark_telegram_sent(client, supabase_url, service_key, event_id)
                     telegram_sent_now = True
-
-                blog_draft = _build_blog_draft(event, detail_url, channel_url)
-
-                _send_json(
-                    self,
-                    200,
-                    {
-                        "ok": True,
-                        "event_id": event_id,
-                        "title": title,
-                        "detail_url": detail_url,
-                        "telegram_sent": True,
-                        "telegram_sent_now": telegram_sent_now,
-                        "already_sent": already_sent,
-                        "blog_draft": blog_draft,
-                    },
-                )
-
 
                 blog_draft = _build_blog_draft(event, detail_url, channel_url)
 
