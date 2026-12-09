@@ -359,6 +359,14 @@
           '<label style="font-size: 11px; font-weight: bold; color: #555;">링크 (URL)</label>' +
           '<input type="text" id="edit-link-' + ev.id + '" value="' + escapeHtml(linkUrl) + '" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
 
+          <div style="margin: 10px 0 6px;">
+  <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px;">
+    <input type="checkbox" id="resend-telegram-${eventId}" />
+    <span>중요 수정사항 텔레그램 재발송</span>
+  </label>
+</div>
+
+
           '<div style="display: flex; gap: 8px;">' +
             '<button id="publish-btn-' + ev.id + '" onclick="publishFinalEvent(\'' + ev.id + '\')" style="flex: 2; background: #16a34a; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">' +
               '🚀 최종 게시' +
@@ -425,58 +433,68 @@
 
         // 2. 백엔드 호출: 텔레그램 중복 방지 발송 + 블로그 복붙용 글 생성
         const detailUrl = `${WEBAPP_BASE_URL}/?id=${encodeURIComponent(eventId)}`;
-        const res = await fetch(PUBLISH_NOTIFY_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            event_id: String(eventId),
-            title: title,
-            summary: summary,
-            reward: reward,
-            referral_code: refCode,
-            detail_url: detailUrl
-          })
-        });
+        const resendCheckbox = document.getElementById('resend-telegram-' + eventId);
+const resendTelegram = Boolean(resendCheckbox && resendCheckbox.checked);
 
-                const result = await res.json();
+const res = await fetch(PUBLISH_NOTIFY_API_URL, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    event_id: String(eventId),
+    title: title,
+    summary: summary,
+    reward: reward,
+    referral_code: refCode,
+    detail_url: detailUrl,
+    resend_telegram: resendTelegram
+  })
+});
 
-        if (!res.ok || !result.ok) {
-          throw new Error(result.error || result.detail || '텔레그램/블로그 처리 실패');
-        }
+const result = await res.json();
 
-        const draftText = (
-          result.blog_draft ||
-          result.blog_post ||
-          result.blogDraft ||
-          result.draft ||
-          ''
-        ).trim();
+if (!res.ok || !result.ok) {
+  throw new Error(result.error || result.detail || '텔레그램/블로그 처리 실패');
+}
 
-        blogDraftCache[eventId] = draftText;
+const draftText = (
+  result.blog_draft ||
+  result.blog_post ||
+  result.blogDraft ||
+  result.draft ||
+  ''
+).trim();
 
-        const blogBox = document.getElementById('blog-box-' + eventId);
-        const blogTextarea = document.getElementById('blog-text-' + eventId);
-        const feedback = document.getElementById('blog-feedback-' + eventId);
+blogDraftCache[eventId] = draftText;
 
-        if (blogBox) {
-          blogBox.style.display = 'block';
-        }
-        if (blogTextarea) {
-          blogTextarea.value = draftText;
-        }
+const blogBox = document.getElementById('blog-box-' + eventId);
+const blogTextarea = document.getElementById('blog-text-' + eventId);
+const feedback = document.getElementById('blog-feedback-' + eventId);
 
-        const alreadySent = Boolean(result.already_sent) || result.telegram_status !== 'sent';
-        const tgMsg = alreadySent
-          ? '이미 발송된 글이라 텔레그램 중복 발송은 생략되었습니다.'
-          : '텔레그램(@my_apptech) 발송 완료!';
+if (blogBox) {
+  blogBox.style.display = 'block';
+}
+if (blogTextarea) {
+  blogTextarea.value = draftText;
+}
 
-        if (feedback) {
-          feedback.textContent = draftText
-            ? `최종 게시 완료 · ${tgMsg}`
-            : '⚠️ 블로그 초안 텍스트가 비어 있습니다.';
-        }
+if (resendCheckbox) {
+  resendCheckbox.checked = false;
+}
 
-        alert(`최종 게시 완료!\n${tgMsg}\n아래 [블로그 글 복사] 버튼으로 바로 복사하세요.`);
+const tgMsg = result.telegram_sent_now
+  ? (result.already_sent
+      ? '텔레그램(@my_apptech) [수정 안내] 재발송 완료!'
+      : '텔레그램(@my_apptech) 발송 완료!')
+  : '이미 발송된 글이라 텔레그램 중복 발송은 생략되었습니다.';
+
+if (feedback) {
+  feedback.textContent = draftText
+    ? `최종 게시 완료 · ${tgMsg}`
+    : '⚠️ 블로그 초안 텍스트가 비어 있습니다.';
+}
+
+alert(`최종 게시 완료!\n${tgMsg}\n아래 [블로그 글 복사] 버튼으로 바로 복사하세요.`);
+
 
         // 로컬 캐시 동기화
         allEvents = allEvents.map(ev => {
