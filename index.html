@@ -21,7 +21,7 @@
 <style>
   :root { --primary: #ff4757; --bg: #f5f6fa; --card: #ffffff; --text: #2f3542; --sub: #747d8c; }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; }
-  body { background: var(--bg); color: var(--text); max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: 86px; }
+  body { background: var(--bg); color: var(--text); max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: 96px; }
   
   .sticky-top-wrapper { position: sticky; top: 0; z-index: 100; background: var(--bg); }
   header { background: var(--card); padding: 16px 20px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
@@ -94,6 +94,39 @@
   .btn-link { background: var(--primary); color: #fff; }
   .empty { text-align: center; color: var(--sub); padding: 50px 20px; font-size: 14px; grid-column: 1 / -1; }
 
+  /* ⬆️ 우측 하단 동그란 TOP 버튼 */
+  .top-btn {
+    position: fixed;
+    right: 18px;
+    bottom: 20px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: none;
+    background: var(--primary);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    box-shadow: 0 6px 16px rgba(255, 71, 87, 0.32);
+    cursor: pointer;
+    z-index: 190;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(10px);
+    transition: opacity 0.2s ease, transform 0.2s ease, bottom 0.2s ease, background 0.15s ease;
+  }
+  .top-btn.show {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+  .top-btn.banner-visible {
+    bottom: 84px;
+  }
+  .top-btn:hover { background: #e83847; }
+  .top-btn:active { transform: scale(0.94); }
+
   .install-banner { display: none; position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 456px; background: #1e293b; color: #f8fafc; padding: 11px 13px; border-radius: 14px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2); z-index: 200; }
   .install-banner-inner { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .install-banner-text { font-size: 12px; line-height: 1.42; word-break: keep-all; }
@@ -110,7 +143,7 @@
   @media (min-width: 768px) {
     body {
       max-width: 1160px;
-      padding: 0 24px 86px;
+      padding: 0 24px 96px;
     }
     .sticky-top-wrapper {
       border-radius: 0 0 16px 16px;
@@ -153,6 +186,16 @@
     .card:hover {
       transform: translateY(-2px);
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+    }
+    .top-btn {
+      right: 28px;
+      bottom: 28px;
+      width: 48px;
+      height: 48px;
+      font-size: 13px;
+    }
+    .top-btn.banner-visible {
+      bottom: 90px;
     }
     .install-banner {
       max-width: 560px;
@@ -199,6 +242,11 @@
 <main class="feed" id="feed">
   <div class="empty">실시간 혜택을 불러오는 중입니다...</div>
 </main>
+
+<!-- ⬆️ 우측 하단 동그란 TOP 버튼 -->
+<button type="button" class="top-btn" id="scrollTopBtn" onclick="scrollToTopSmooth()" aria-label="맨 위로 이동">
+  TOP
+</button>
 
 <div class="install-banner" id="pwaInstallBanner">
   <div class="install-banner-inner">
@@ -252,6 +300,20 @@
     return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   }
 
+  function syncTopButtonPosition() {
+    const topBtn = document.getElementById('scrollTopBtn');
+    const banner = document.getElementById('pwaInstallBanner');
+    if (!topBtn) return;
+
+    const isBannerShown = banner && banner.style.display === 'block';
+    topBtn.classList.toggle('banner-visible', Boolean(isBannerShown));
+    topBtn.classList.toggle('show', window.scrollY > 240);
+  }
+
+  function scrollToTopSmooth() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function getOrCreateDeviceId() {
     const key = 'jupjup_device_id';
     let id = localStorage.getItem(key);
@@ -285,7 +347,10 @@
     localStorage.setItem('jupjup_hide_install_banner', '1');
     const banner = document.getElementById('pwaInstallBanner');
     if (banner) banner.style.display = 'none';
+    syncTopButtonPosition();
   }
+
+  window.addEventListener('scroll', syncTopButtonPosition, { passive: true });
 
   window.addEventListener('appinstalled', () => {
     recordAppInstall('appinstalled');
@@ -319,6 +384,7 @@
       const banner = document.getElementById('pwaInstallBanner');
       if (banner) banner.style.display = 'block';
     }
+    syncTopButtonPosition();
   });
 
   async function copyReferralCode(btn) {
