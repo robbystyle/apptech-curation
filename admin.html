@@ -438,43 +438,42 @@
           })
         });
 
-        const result = await res.json();
-        const blogTextarea = document.getElementById('blog-text-' + eventId);
-const blogFeedback = document.getElementById('blog-feedback-' + eventId);
-const draftText = (data && (data.blog_draft || data.blogDraft || data.draft || '')) || '';
-
-if (blogTextarea) {
-  blogTextarea.value = draftText;
-  if (blogTextarea.parentElement) {
-    blogTextarea.parentElement.style.display = 'block';
-  }
-}
-if (blogFeedback) {
-  blogFeedback.textContent = draftText
-    ? '블로그 초안이 생성되었습니다. [블로그 글 복사] 버튼을 눌러보세요.'
-    : '⚠️ 서버에서 블로그 초안을 받지 못했습니다.';
-}
+                const result = await res.json();
 
         if (!res.ok || !result.ok) {
-          throw new Error(result.detail || '텔레그램/블로그 처리 실패');
+          throw new Error(result.error || result.detail || '텔레그램/블로그 처리 실패');
         }
 
-        blogDraftCache[eventId] = result.blog_post || '';
+        const draftText = (
+          result.blog_draft ||
+          result.blog_post ||
+          result.blogDraft ||
+          result.draft ||
+          ''
+        ).trim();
+
+        blogDraftCache[eventId] = draftText;
+
         const blogBox = document.getElementById('blog-box-' + eventId);
         const blogTextarea = document.getElementById('blog-text-' + eventId);
         const feedback = document.getElementById('blog-feedback-' + eventId);
 
-        if (blogBox && blogTextarea) {
-          blogTextarea.value = result.blog_post || '';
+        if (blogBox) {
           blogBox.style.display = 'block';
         }
+        if (blogTextarea) {
+          blogTextarea.value = draftText;
+        }
 
-        const tgMsg = result.telegram_status === 'sent'
-          ? '텔레그램(@my_apptech) 발송 완료!'
-          : '이미 발송된 글이라 텔레그램 중복 발송은 생략되었습니다.';
+        const alreadySent = Boolean(result.already_sent) || result.telegram_status !== 'sent';
+        const tgMsg = alreadySent
+          ? '이미 발송된 글이라 텔레그램 중복 발송은 생략되었습니다.'
+          : '텔레그램(@my_apptech) 발송 완료!';
 
         if (feedback) {
-          feedback.textContent = `최종 게시 완료 · ${tgMsg}`;
+          feedback.textContent = draftText
+            ? `최종 게시 완료 · ${tgMsg}`
+            : '⚠️ 블로그 초안 텍스트가 비어 있습니다.';
         }
 
         alert(`최종 게시 완료!\n${tgMsg}\n아래 [블로그 글 복사] 버튼으로 바로 복사하세요.`);
