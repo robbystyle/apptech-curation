@@ -1,160 +1,201 @@
-import os
-import re
 from datetime import datetime, timezone
-from typing import Optional
+from http.server import BaseHTTPRequestHandler
+import json
+import os
 import httpx
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
 
 
-TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-TELEGRAM_CHANNEL_ID = os.getenv("TELEGRAM_CHANNEL_ID", "@my_apptech").strip()
-TELEGRAM_CHANNEL_URL = os.getenv("TELEGRAM_CHANNEL_URL", "https://t.me/my_apptech").strip()
-WEBAPP_BASE_URL = os.getenv("WEBAPP_BASE_URL", "").strip().rstrip("/")
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
-SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
-
-app = FastAPI()
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # 운영 시 실제 관리자 페이지 출처로 제한 권장
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+def _env(name: str, default: str = "") -> str:
+    return (os.environ.get(name) or default).strip()
 
 
-class NotifyRequest(BaseModel):
-    event_id: str
-    title: str
-    summary: str = ""
-    reward: Optional[str] = ""
-    referral_code: Optional[str] = ""
-    detail_url: Optional[str] = ""
+def _send_json(handler: BaseHTTPRequestHandler, status_code: int, payload: dict) -> None:
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    handler.send_response(status_code)
+    handler.send_header("Content-Type", "application/json; charset=utf-8")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.send_header("Access-Control-Allow-Origin", "*")
+    handler.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+    handler.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+    handler.end_headers()
+    handler.wfile.write(body)
 
 
-def make_summary(text: str, limit: int = 200) -> str:
-    cleaned = re.sub(r"\s+", " ", (text or "")).strip()
-    if len(cleaned) <= limit:
-        return cleaned
-    return cleaned[:limit].rstrip() + "..."
+def _fetch_event(client: httpx.Client, supabase_url: str, service_key: str, event_id: str) -> dict | None:
+    url = f"{supabase_url.rstrip('/')}/rest/v1/events"
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+    }
+    params = {
+        "id": f"eq.{event_id}",
+        "select": "*",
+        "limit": "1",
+    }
+    resp = client.get(url, headers=headers, params=params, timeout=15.0)
+    resp.raise_for_status()
+    rows = resp.json()
+    if not rows:
+        return None
+    return rows[0]
 
 
-def build_blog_post(
-    title: str,
-    summary: str,
-    reward: str,
-    referral_code: str,
-    detail_url: str,
-) -> str:
-    short_summary = make_summary(summary, limit=200)
-    lines = [f"[{title}]", ""]
+def _mark_telegram_sent(client: httpx.Client, supabase_url: str, service_key: str, event_id: str) -> None:
+    url = f"{supabase_url.rstrip('/')}/rest/v1/events"
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal",
+    }
+    params = {"id": f"eq.{event_id}"}
+    data = {
+        "telegram_sent": True,
+        "telegram_sent_at": datetime.now(timezone.utc).isoformat(),
+    }
+    resp = client.patch(url, headers=headers, params=params, json=data, timeout=15.0)
+    resp.raise_for_status()
 
+
+def _send_telegram(client: httpx.Client, bot_token: str, channel_id: str, text: str) -> dict:
+    url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+    payload = {
+        "chat_id": channel_id,
+        "text": text,
+        "disable_web_page_preview": False,
+    }
+    resp = client.post(url, json=payload, timeout=15.0)
+    resp.raise_for_status()
+    return resp.json()
+
+
+def _build_detail_url(base_url: str, event: dict, event_id: str) -> str:
+    clean_base = base_url.rstrip("/")
+    slug = str(event.get("slug") or "").strip()
+    if slug:
+        return f"{clean_base}/events/{slug}"
+    return f"{clean_base}/events/{event_id}"
+
+
+def _build_blog_draft(event: dict, detail_url: str, channel_url: str) -> str:
+    title = str(event.get("title") or "새 앱테크 이벤트").strip()
+    category = str(event.get("category") or "앱테크").strip()
+    reward = str(event.get("reward") or event.get("benefit") or "").strip()
+    deadline = str(event.get("deadline") or event.get("end_date") or "").strip()
+    summary = str(event.get("summary") or event.get("description") or "").strip()
+
+    lines = [
+        f"{title} 정리 ({category})",
+        "",
+        "핵심 요약",
+    ]
+    if summary:
+        lines.append(f"- 내용: {summary}")
     if reward:
-        lines.append(f"🎁 혜택: {reward}")
-    if short_summary:
-        lines.append(f"📝 참여 요약: {short_summary}")
-    if referral_code:
-        lines.append(f"🔑 추천인 코드: {referral_code}")
-
+        lines.append(f"- 혜택: {reward}")
+    if deadline:
+        lines.append(f"- 마감일: {deadline}")
     lines.extend([
         "",
-        "자세한 내용과 참여 방법은 웹앱 상세페이지에서 확인해 보세요.",
-        f"👉 상세페이지 바로가기: {detail_url}",
-        "",
-        "빠른 앱테크·이벤트 소식은 텔레그램 채널에서도 받아보실 수 있습니다.",
-        f"📣 텔레그램 채널: {TELEGRAM_CHANNEL_URL}",
-        "",
-        "#앱테크 #이벤트 #추천인 #혜택정보",
+        f"상세 안내 확인하기: {detail_url}",
     ])
+    if channel_url:
+        lines.append(f"빠른 소식 받기: {channel_url}")
     return "\n".join(lines)
 
 
-async def send_telegram_channel_message(text: str) -> None:
-    if not TELEGRAM_BOT_TOKEN:
-        raise RuntimeError("TELEGRAM_BOT_TOKEN 환경변수가 설정되지 않았습니다.")
+class handler(BaseHTTPRequestHandler):
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
-    api_url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        resp = await client.post(
-            api_url,
-            json={
-                "chat_id": TELEGRAM_CHANNEL_ID,
-                "text": text,
-                "disable_web_page_preview": False,
-            },
-        )
-        data = resp.json()
-        if resp.status_code != 200 or not data.get("ok"):
-            raise RuntimeError(f"텔레그램 발송 실패: {data}")
+    def do_POST(self) -> None:
+        try:
+            content_length = int(self.headers.get("Content-Length") or "0")
+            raw_body = self.rfile.read(content_length) if content_length > 0 else b"{}"
+            body = json.loads(raw_body.decode("utf-8"))
 
+            event_id = str(body.get("event_id") or body.get("id") or "").strip()
+            if not event_id:
+                _send_json(self, 400, {"ok": False, "error": "event_id가 필요합니다."})
+                return
 
-@app.post("/api/admin/events/publish-notify")
-async def publish_and_notify(req: NotifyRequest):
-    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
-        raise HTTPException(status_code=500, detail="Supabase 서버 환경변수가 누락되었습니다.")
+            supabase_url = _env("SUPABASE_URL")
+            service_key = _env("SUPABASE_SERVICE_ROLE_KEY")
+            bot_token = _env("TELEGRAM_BOT_TOKEN")
+            channel_id = _env("TELEGRAM_CHANNEL_ID", "@my_apptech")
+            channel_url = _env("TELEGRAM_CHANNEL_URL", "https://t.me/my_apptech")
+            webapp_base_url = _env("WEBAPP_BASE_URL", "https://apptech-curation.vercel.app")
 
-    clean_title = req.title.strip()
-    if not clean_title:
-        raise HTTPException(status_code=400, detail="제목이 비어 있습니다.")
+            missing = [
+                k for k, v in {
+                    "SUPABASE_URL": supabase_url,
+                    "SUPABASE_SERVICE_ROLE_KEY": service_key,
+                    "TELEGRAM_BOT_TOKEN": bot_token,
+                }.items()
+                if not v
+            ]
+            if missing:
+                _send_json(
+                    self,
+                    500,
+                    {"ok": False, "error": f"필수 환경변수가 누락되었습니다: {', '.join(missing)}"},
+                )
+                return
 
-    detail_url = (req.detail_url or "").strip()
-    if not detail_url:
-        base = WEBAPP_BASE_URL or "https://example.com"
-        detail_url = f"{base}/?id={req.event_id}"
+            with httpx.Client() as client:
+                event = _fetch_event(client, supabase_url, service_key, event_id)
+                if not event:
+                    _send_json(self, 404, {"ok": False, "error": "해당 이벤트를 찾을 수 없습니다."})
+                    return
 
-    headers = {
-        "apikey": SUPABASE_SERVICE_ROLE_KEY,
-        "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
-        "Content-Type": "application/json",
-    }
+                title = str(
+                    body.get("title")
+                    or event.get("title")
+                    or "새 앱테크 이벤트"
+                ).strip()
+                detail_url = _build_detail_url(webapp_base_url, event, event_id)
+                already_sent = bool(event.get("telegram_sent"))
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        # 1. 현재 DB의 telegram_sent 상태 조회 (중복 발송 방지)
-        res = await client.get(
-            f"{SUPABASE_URL}/rest/v1/events?id=eq.{req.event_id}&select=id,telegram_sent",
-            headers=headers,
-        )
-        rows = res.json()
-        if not rows:
-            raise HTTPException(status_code=404, detail="대상 이벤트를 찾을 수 없습니다.")
+                telegram_sent_now = False
+                if not already_sent:
+                    msg_text = f"{title}\n\n{detail_url}"
+                    _send_telegram(client, bot_token, channel_id, msg_text)
+                    _mark_telegram_sent(client, supabase_url, service_key, event_id)
+                    telegram_sent_now = True
 
-        already_sent = bool(rows[0].get("telegram_sent", False))
-        telegram_status = "skipped_already_sent"
+                blog_draft = _build_blog_draft(event, detail_url, channel_url)
 
-        # 2. 아직 발송되지 않은 글일 때만 텔레그램 발송
-        if not already_sent:
-            tg_text = f"{clean_title}\n\n{detail_url}"
-            await send_telegram_channel_message(tg_text)
-
-            patch_res = await client.patch(
-                f"{SUPABASE_URL}/rest/v1/events?id=eq.{req.event_id}",
-                headers=headers,
-                json={
-                    "telegram_sent": True,
-                    "telegram_sent_at": datetime.now(timezone.utc).isoformat(),
+                _send_json(
+                    self,
+                    200,
+                    {
+                        "ok": True,
+                        "event_id": event_id,
+                        "title": title,
+                        "detail_url": detail_url,
+                        "telegram_sent": True,
+                        "telegram_sent_now": telegram_sent_now,
+                        "already_sent": already_sent,
+                        "blog_draft": blog_draft,
+                    },
+                )
+        except httpx.HTTPStatusError as exc:
+            _send_json(
+                self,
+                502,
+                {
+                    "ok": False,
+                    "error": f"외부 API 오류 ({exc.response.status_code}): {exc.response.text[:300]}",
                 },
             )
-            if patch_res.status_code not in (200, 204):
-                raise HTTPException(status_code=500, detail="telegram_sent 플래그 저장 실패")
-
-            telegram_status = "sent"
-
-    blog_text = build_blog_post(
-        title=clean_title,
-        summary=(req.summary or "").strip(),
-        reward=(req.reward or "").strip(),
-        referral_code=(req.referral_code or "").strip(),
-        detail_url=detail_url,
-    )
-
-    return {
-        "ok": True,
-        "event_id": req.event_id,
-        "detail_url": detail_url,
-        "telegram_status": telegram_status,
-        "blog_post": blog_text,
-    }
-
+        except Exception as exc:
+            _send_json(
+                self,
+                500,
+                {"ok": False, "error": f"서버 처리 오류: {str(exc)}"},
+            )
