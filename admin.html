@@ -126,10 +126,148 @@
     const PUBLISH_NOTIFY_API_URL = 'https://apptech-curation.vercel.app/api/publish-notify';
     // ⚙️ 웹앱 상세페이지 URL 생성용 기본 도메인 (실제 웹앱 도메인으로 변경)
     const WEBAPP_BASE_URL = 'https://apptech-curation.vercel.app';
+    // ⚙️ 텔레그램 채널 주소
+    const TELEGRAM_CHANNEL_URL = 'https://t.me/my_apptech';
+
+    // 📝 랜덤 문장 조합 풀 (유사문서 방지용)
+    const BLOG_INTROS = [
+      "안녕하세요! 오늘도 놓치면 아쉬운 알짜 혜택 소식을 빠르게 정리해 왔어요.",
+      "매일 챙기는 작은 습관이 쏠쏠한 보상으로 돌아오는 오늘의 혜택 안내입니다.",
+      "바쁜 일상 속에서도 잠깐 시간 내어 챙겨볼 만한 실속 정보를 모아봤습니다.",
+      "선착순이나 예산 소진 전에 먼저 확인해 두시면 좋은 이벤트 소식 전해드려요.",
+      "오늘 확인해 본 혜택 중 참여 조건과 리워드가 눈에 띄는 내용을 공유합니다.",
+      "가볍게 참여하고 알뜰하게 보상 챙길 수 있는 오늘의 핵심 소식입니다.",
+      "기다렸던 혜택이나 신규 이벤트를 찾고 계셨다면 이번 내용도 꼭 체크해 보세요.",
+      "복잡한 설명은 줄이고 핵심만 쏙 골라 오늘의 혜택 정보를 정리했습니다.",
+      "작은 혜택이라도 꾸준히 모으면 꽤 쏠쏠하죠. 오늘 공유할 내용 살펴보세요.",
+      "지금 바로 확인해 보면 좋을 따끈따끈한 혜택 소식을 깔끔하게 정리했습니다."
+    ];
+
+    const BLOG_CAUTIONS = [
+      "※ 이벤트 참여 조건, 지급 방식, 대상 기준은 진행 상황에 따라 달라질 수 있으니 참여 전 안내를 한 번 더 확인해 주세요.",
+      "※ 준비된 혜택이나 예산이 소진되면 별도 안내 없이 조기 종료될 수 있습니다.",
+      "※ 계정 상태나 기존 참여 이력에 따라 대상에서 제외될 수 있으니 유의사항을 꼭 체크하세요.",
+      "※ 링크 이동 후 실제 이벤트 페이지에 표시된 최신 기준과 일정을 최종 확인하시기 바랍니다.",
+      "※ 혜택 수령 방법과 마감 기한을 놓치지 않도록 참여 단계를 차근차근 따라가 주세요."
+    ];
+
+    const BLOG_OUTROS = [
+      "오늘도 알뜰한 하루 보내시고, 유용한 혜택은 미리미리 챙겨보세요!",
+      "필요하신 분들께 도움이 되었길 바라며, 저는 또 새로운 소식으로 찾아올게요.",
+      "조건이 맞는지 가볍게 확인해 보시고 기분 좋은 혜택 받아 가시길 응원합니다.",
+      "오늘 공유한 정보가 조금이나마 도움이 되셨다면 저장해 두셨다가 활용해 보세요.",
+      "꾸준히 챙기는 습관이 가장 큰 힘이 됩니다. 오늘도 행복한 하루 되세요!",
+      "마감 전에 잊지 말고 확인해 보시고 쏠쏠한 결과 이어가시길 바랍니다.",
+      "더 알찬 소식으로 빠르게 돌아올 테니 오늘 하루도 활기차게 보내세요.",
+      "궁금한 점은 상세 페이지 안내를 참고하시고, 기분 좋은 혜택 챙기시길 바랍니다.",
+      "오늘 하루도 알차게 채워가시길 바라며, 유익한 혜택 소식은 계속 이어집니다.",
+      "가볍게 살펴보시고 본인에게 맞는 혜택이라면 꼭 알차게 활용해 보세요!"
+    ];
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let allEvents = [];
     const blogDraftCache = {};
+    const blogMetaCache = {};
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function cleanBrokenBracketTitle(rawTitle) {
+      let t = String(rawTitle || '').trim();
+      if (!t) return '새 이벤트';
+      // 앞에 여는 '[' 없이 '100%지급] 제목' 또는 '] 제목' 형태로 시작하는 깨진 괄호 정리
+      t = t.replace(/^\s*\]\s*/, '');
+      if (!t.startsWith('[') && /^[^\[\]]+\]/.test(t)) {
+        t = t.replace(/^([^\[\]]+)\]\s*/, '$1 ').trim();
+      }
+      return t || '새 이벤트';
+    }
+
+    function buildHashtags(eventObj) {
+      const catClean = String((eventObj && eventObj.category) || '앱테크')
+        .replace(/[^\p{L}\p{N}_]/gu, '');
+      const tags = [
+        '#앱테크',
+        '#이벤트정보',
+        '#혜택정리',
+        '#오늘의혜택',
+        catClean ? `#${catClean}` : '#쏠쏠한정보'
+      ];
+      return [...new Set(tags)].join(' ');
+    }
+
+    function buildRandomizedBlogDraft(meta) {
+      const intro = pickRandom(BLOG_INTROS);
+      const caution = pickRandom(BLOG_CAUTIONS);
+      const outro = pickRandom(BLOG_OUTROS);
+
+      const cleanTitle = cleanBrokenBracketTitle(meta.title);
+      const category = String(meta.category || '앱테크').trim();
+      const reward = String(meta.reward || '').trim();
+      const summary = String(meta.summary || '').trim();
+      const endDate = String(meta.end_date || '').trim();
+      const refCode = String(meta.referral_code || '').trim();
+      const detailUrl = String(meta.detail_url || '').trim();
+      const channelUrl = String(meta.channel_url || TELEGRAM_CHANNEL_URL).trim();
+
+      const summaryLines = [
+        `[${category}] ${cleanTitle}`
+      ];
+      if (reward) summaryLines.push(`- 혜택: ${reward}`);
+      if (summary) summaryLines.push(`- 요약 및 참여 방법: ${summary}`);
+      if (endDate) summaryLines.push(`- 마감일: ${endDate}`);
+      if (refCode) summaryLines.push(`- 추천인 코드: ${refCode}`);
+
+      const linkLines = [];
+      if (detailUrl) linkLines.push(`상세 안내 확인하기: ${detailUrl}`);
+      if (channelUrl) linkLines.push(`빠른 소식 텔레그램 채널: ${channelUrl}`);
+
+      const hashtags = buildHashtags({ category });
+
+      return [
+        intro,
+        '',
+        summaryLines.join('\n'),
+        '',
+        caution,
+        '',
+        linkLines.join('\n'),
+        '',
+        outro,
+        '',
+        hashtags
+      ].filter(line => line !== undefined).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function getEventMetaForDraft(eventId, overrides = {}) {
+      const existing = allEvents.find(ev => String(ev.id) === String(eventId)) || {};
+      const cached = blogMetaCache[eventId] || {};
+
+      const titleEl = document.getElementById('edit-title-' + eventId);
+      const rewardEl = document.getElementById('edit-reward-' + eventId);
+      const summaryEl = document.getElementById('edit-summary-' + eventId);
+      const refEl = document.getElementById('edit-referral-code-' + eventId);
+      const endDateEl = document.getElementById('edit-end-date-' + eventId);
+      const catEl = document.getElementById('edit-category-' + eventId);
+
+      const detailUrl =
+        overrides.detail_url ||
+        cached.detail_url ||
+        `${WEBAPP_BASE_URL}/?id=${encodeURIComponent(eventId)}`;
+
+      return {
+        event_id: String(eventId),
+        category: overrides.category ?? (catEl ? catEl.value : '') ?? cached.category ?? existing.category ?? '100%즉시지급',
+        title: overrides.title ?? (titleEl ? titleEl.value.trim() : '') ?? cached.title ?? existing.title ?? '',
+        reward: overrides.reward ?? (rewardEl ? rewardEl.value.trim() : '') ?? cached.reward ?? existing.reward ?? '',
+        summary: overrides.summary ?? (summaryEl ? summaryEl.value.trim() : '') ?? cached.summary ?? existing.summary ?? '',
+        referral_code: overrides.referral_code ?? (refEl ? refEl.value.trim() : '') ?? cached.referral_code ?? existing.referral_code ?? '',
+        end_date: overrides.end_date ?? (endDateEl ? endDateEl.value : '') ?? cached.end_date ?? existing.end_date ?? '',
+        detail_url: detailUrl,
+        channel_url: TELEGRAM_CHANNEL_URL
+      };
+    }
 
     function escapeHtml(str) {
       if (!str) return '';
@@ -359,14 +497,12 @@
           '<label style="font-size: 11px; font-weight: bold; color: #555;">링크 (URL)</label>' +
           '<input type="text" id="edit-link-' + ev.id + '" value="' + escapeHtml(linkUrl) + '" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">' +
 
-                    '<div style="margin: 10px 0 6px;">' +
+          '<div style="margin: 10px 0 6px;">' +
             '<label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px;">' +
               '<input type="checkbox" id="resend-telegram-' + ev.id + '" />' +
               '<span>중요 수정사항 텔레그램 재발송</span>' +
             '</label>' +
           '</div>' +
-          
-
 
           '<div style="display: flex; gap: 8px;">' +
             '<button id="publish-btn-' + ev.id + '" onclick="publishFinalEvent(\'' + ev.id + '\')" style="flex: 2; background: #16a34a; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">' +
@@ -384,7 +520,7 @@
                 '블로그 글 복사' +
               '</button>' +
             '</div>' +
-            '<textarea id="blog-text-' + ev.id + '" readonly style="width: 100%; height: 150px; padding: 8px; font-size: 12px; line-height: 1.5; border: 1px solid #d1d5db; border-radius: 4px; box-sizing: border-box; background: #fff;">' + escapeHtml(cachedBlog) + '</textarea>' +
+            '<textarea id="blog-text-' + ev.id + '" readonly style="width: 100%; height: 180px; padding: 8px; font-size: 12px; line-height: 1.5; border: 1px solid #d1d5db; border-radius: 4px; box-sizing: border-box; background: #fff;">' + escapeHtml(cachedBlog) + '</textarea>' +
             '<div id="blog-feedback-' + ev.id + '" style="font-size: 11px; color: #059669; font-weight: bold; margin-top: 4px;"></div>' +
           '</div>';
 
@@ -432,70 +568,72 @@
           throw new Error('DB 저장 실패: ' + dbError.message);
         }
 
-        // 2. 백엔드 호출: 텔레그램 중복 방지 발송 + 블로그 복붙용 글 생성
+        // 2. 백엔드 호출: 텔레그램 중복 방지 발송
         const detailUrl = `${WEBAPP_BASE_URL}/?id=${encodeURIComponent(eventId)}`;
         const resendCheckbox = document.getElementById('resend-telegram-' + eventId);
-const resendTelegram = Boolean(resendCheckbox && resendCheckbox.checked);
+        const resendTelegram = Boolean(resendCheckbox && resendCheckbox.checked);
 
-const res = await fetch(PUBLISH_NOTIFY_API_URL, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({
-    event_id: String(eventId),
-    title: title,
-    summary: summary,
-    reward: reward,
-    referral_code: refCode,
-    detail_url: detailUrl,
-    resend_telegram: resendTelegram
-  })
-});
+        const res = await fetch(PUBLISH_NOTIFY_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event_id: String(eventId),
+            title: title,
+            summary: summary,
+            reward: reward,
+            referral_code: refCode,
+            detail_url: detailUrl,
+            resend_telegram: resendTelegram
+          })
+        });
 
-const result = await res.json();
+        const result = await res.json();
 
-if (!res.ok || !result.ok) {
-  throw new Error(result.error || result.detail || '텔레그램/블로그 처리 실패');
-}
+        if (!res.ok || !result.ok) {
+          throw new Error(result.error || result.detail || '텔레그램 처리 실패');
+        }
 
-const draftText = (
-  result.blog_draft ||
-  result.blog_post ||
-  result.blogDraft ||
-  result.draft ||
-  ''
-).trim();
+        // 3. 메타 정보 저장 및 랜덤 조합 블로그 초안 생성 -> 하단 칸에 즉시 표시
+        const meta = getEventMetaForDraft(eventId, {
+          category: category,
+          title: title,
+          reward: reward,
+          summary: summary,
+          referral_code: refCode,
+          end_date: endDateVal || '',
+          detail_url: result.detail_url || detailUrl
+        });
+        blogMetaCache[eventId] = meta;
 
-blogDraftCache[eventId] = draftText;
+        const draftText = buildRandomizedBlogDraft(meta);
+        blogDraftCache[eventId] = draftText;
 
-const blogBox = document.getElementById('blog-box-' + eventId);
-const blogTextarea = document.getElementById('blog-text-' + eventId);
-const feedback = document.getElementById('blog-feedback-' + eventId);
+        const blogBox = document.getElementById('blog-box-' + eventId);
+        const blogTextarea = document.getElementById('blog-text-' + eventId);
+        const feedback = document.getElementById('blog-feedback-' + eventId);
 
-if (blogBox) {
-  blogBox.style.display = 'block';
-}
-if (blogTextarea) {
-  blogTextarea.value = draftText;
-}
+        if (blogBox) {
+          blogBox.style.display = 'block';
+        }
+        if (blogTextarea) {
+          blogTextarea.value = draftText;
+        }
 
-if (resendCheckbox) {
-  resendCheckbox.checked = false;
-}
+        if (resendCheckbox) {
+          resendCheckbox.checked = false;
+        }
 
-const tgMsg = result.telegram_sent_now
-  ? (result.already_sent
-      ? '텔레그램(@my_apptech) [수정 안내] 재발송 완료!'
-      : '텔레그램(@my_apptech) 발송 완료!')
-  : '이미 발송된 글이라 텔레그램 중복 발송은 생략되었습니다.';
+        const tgMsg = result.telegram_sent_now
+          ? (result.already_sent
+              ? '텔레그램(@my_apptech) [수정 안내] 재발송 완료!'
+              : '텔레그램(@my_apptech) 발송 완료!')
+          : '이미 발송된 글이라 텔레그램 중복 발송은 생략되었습니다.';
 
-if (feedback) {
-  feedback.textContent = draftText
-    ? `최종 게시 완료 · ${tgMsg}`
-    : '⚠️ 블로그 초안 텍스트가 비어 있습니다.';
-}
+        if (feedback) {
+          feedback.textContent = `최종 게시 완료 · ${tgMsg} (랜덤 조합 생성됨)`;
+        }
 
-alert(`최종 게시 완료!\n${tgMsg}\n아래 [블로그 글 복사] 버튼으로 바로 복사하세요.`);
-
+        alert(`최종 게시 완료!\n${tgMsg}\n아래 [블로그 글 복사] 버튼으로 바로 복사하세요.`);
 
         // 로컬 캐시 동기화
         allEvents = allEvents.map(ev => {
@@ -517,50 +655,56 @@ alert(`최종 게시 완료!\n${tgMsg}\n아래 [블로그 글 복사] 버튼으�
     }
 
     async function copyBlogDraft(eventId) {
-  const textarea = document.getElementById('blog-text-' + eventId);
-  const feedback = document.getElementById('blog-feedback-' + eventId);
-  if (!textarea) return;
+      const textarea = document.getElementById('blog-text-' + eventId);
+      const feedback = document.getElementById('blog-feedback-' + eventId);
+      if (!textarea) return;
 
-  const text = (textarea.value || '').trim();
-  if (!text) {
-    if (feedback) {
-      feedback.textContent = '⚠️ 복사할 블로그 글이 비어 있습니다. 먼저 [최종 게시]를 눌러주세요.';
+      // 복사 버튼 클릭 시마다 새로운 랜덤 문장 조합으로 갱신
+      const meta = getEventMetaForDraft(eventId);
+      blogMetaCache[eventId] = meta;
+      const freshDraft = buildRandomizedBlogDraft(meta);
+      textarea.value = freshDraft;
+      blogDraftCache[eventId] = freshDraft;
+
+      const text = (textarea.value || '').trim();
+      if (!text) {
+        if (feedback) {
+          feedback.textContent = '⚠️ 복사할 블로그 글이 비어 있습니다. 먼저 [최종 게시]를 눌러주세요.';
+        }
+        return;
+      }
+
+      let copied = false;
+
+      // 1) 모바일/웹뷰에서 안정적인 textarea 선택 + execCommand('copy') 우선 시도
+      try {
+        const prevReadOnly = textarea.readOnly;
+        textarea.readOnly = false;
+        textarea.focus();
+        textarea.select();
+        textarea.setSelectionRange(0, text.length);
+        copied = Boolean(document.execCommand('copy'));
+        textarea.readOnly = prevReadOnly;
+      } catch (_) {
+        copied = false;
+      }
+
+      // 2) 위 방식이 안 될 경우 Clipboard API 시도
+      if (!copied && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch (_) {
+          copied = false;
+        }
+      }
+
+      if (feedback) {
+        feedback.textContent = copied
+          ? '✅ 새 랜덤 조합 블로그 글이 클립보드에 복사되었습니다!'
+          : '⚠️ 새 랜덤 조합으로 갱신됐으나 자동 복사가 막혔습니다. 글 상자를 길게 눌러 복사해 주세요.';
+      }
     }
-    return;
-  }
-
-  let copied = false;
-
-  // 1) 모바일/웹뷰에서 안정적인 textarea 선택 + execCommand('copy') 우선 시도
-  try {
-    const prevReadOnly = textarea.readOnly;
-    textarea.readOnly = false;
-    textarea.focus();
-    textarea.select();
-    textarea.setSelectionRange(0, text.length);
-    copied = Boolean(document.execCommand('copy'));
-    textarea.readOnly = prevReadOnly;
-  } catch (_) {
-    copied = false;
-  }
-
-  // 2) 위 방식이 안 될 경우 Clipboard API 시도
-  if (!copied && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-    try {
-      await navigator.clipboard.writeText(text);
-      copied = true;
-    } catch (_) {
-      copied = false;
-    }
-  }
-
-  if (feedback) {
-    feedback.textContent = copied
-      ? '✅ 블로그 글이 클립보드에 복사되었습니다!'
-      : '⚠️ 자동 복사가 막혔습니다. 글 상자를 길게 눌러 직접 복사해 주세요.';
-  }
-}
-
 
     async function deleteEvent(eventId) {
       if (!confirm('정말 이 이벤트를 삭제하시겠습니까?')) return;
@@ -569,6 +713,7 @@ alert(`최종 게시 완료!\n${tgMsg}\n아래 [블로그 글 복사] 버튼으�
         alert('삭제 실패: ' + error.message);
       } else {
         delete blogDraftCache[eventId];
+        delete blogMetaCache[eventId];
         alert('삭제되었습니다.');
         loadAdminEvents();
       }
