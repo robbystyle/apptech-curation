@@ -126,7 +126,7 @@ class handler(BaseHTTPRequestHandler):
             bot_token = _env("TELEGRAM_BOT_TOKEN")
             channel_id = _env("TELEGRAM_CHANNEL_ID", "@my_apptech")
             channel_url = _env("TELEGRAM_CHANNEL_URL", "https://t.me/my_apptech")
-            webapp_base_url = _env("WEBAPP_BASE_URL", "https://apptech-curation.vercel.app")
+            webapp_base_url = _env("WEBAPP_BASE_URL", "https://apptech-curation.sunnythink7.workers.dev")
 
             missing = [
                 k for k, v in {
