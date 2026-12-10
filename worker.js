@@ -110,19 +110,18 @@ async function handlePublishNotify(request, env) {
     if (shouldSendTelegram) {
       const prefix = alreadySent ? "[수정 안내] " : "";
       const msgText = `${prefix}${title}\n\n${detailUrl}`;
+      const tgUrl = "https://api." + "telegram.org/bot" + botToken + "/sendMessage";
 
-      const tgResp = await fetch(
-        https://telegram.org{botToken}/sendMessage,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chat_id: channelId,
-            text: msgText,
-            disable_web_page_preview: false,
-          }),
-        }
-      );
+      const tgResp = await fetch(tgUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: channelId,
+          text: msgText,
+          disable_web_page_preview: false,
+        }),
+      });
+
 
       if (!tgResp.ok) {
         const errText = await tgResp.text();
