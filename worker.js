@@ -112,7 +112,7 @@ async function handlePublishNotify(request, env) {
       const msgText = `${prefix}${title}\n\n${detailUrl}`;
 
       const tgResp = await fetch(
-        `https://telegram.org{botToken}/sendMessage`,
+        https://telegram.org{botToken}/sendMessage,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
