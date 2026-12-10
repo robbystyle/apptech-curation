@@ -1,6 +1,7 @@
 {
   "name": "apptech-curation",
-  "compatibility_date": "2024-12-01",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-08",
   "assets": {
     "directory": "."
   }
