@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+
+Sitemap:https://apptech-curation.sunnythink7.workers.dev/sitemap.xml
