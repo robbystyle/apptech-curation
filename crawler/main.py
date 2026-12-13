@@ -1,7 +1,9 @@
 import os
+import re
 import json
 import time
 import hashlib
+from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
 import requests
 from datetime import datetime, timedelta, timezone
 from google import genai
@@ -18,14 +20,81 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 
 KST = timezone(timedelta(hours=9))
 
+TRACKING_PARAMS = {
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "fbclid",
+    "gclid",
+    "igshid",
+    "ref",
+    "from",
+    "si",
+    "srsltid",
+}
+
 
 def now_kst() -> datetime:
     return datetime.now(KST)
 
 
 def make_source_id(channel: str, link: str) -> str:
-    digest = hashlib.md5(link.encode("utf-8")).hexdigest()[:16]
+    norm_link = normalize_url(link)
+    digest = hashlib.md5(norm_link.encode("utf-8")).hexdigest()[:16]
     return f"{channel}_{digest}"
+
+
+def normalize_url(url: str) -> str:
+    raw = (url or "").strip()
+    if not raw:
+        return ""
+    try:
+        parsed = urlparse(raw)
+        scheme = (parsed.scheme or "https").lower()
+        netloc = (parsed.netloc or "").lower()
+        if netloc.startswith("www."):
+            netloc = netloc[4:]
+        path = re.sub(r"/+$", "", parsed.path or "")
+        filtered_q = [
+            (k, v)
+            for k, v in parse_qsl(parsed.query, keep_blank_values=False)
+            if k.lower() not in TRACKING_PARAMS and not k.lower().startswith("utm_")
+        ]
+        query = urlencode(filtered_q)
+        return urlunparse((scheme, netloc, path, "", query, ""))
+    except Exception:
+        return re.sub(r"/+$", "", raw.lower())
+
+
+def normalize_title(title: str) -> str:
+    s = (title or "").lower()
+    s = re.sub(r"\[[^\]]*\]", " ", s)
+    s = re.sub(r"[^0-9a-z가-힣]", "", s)
+    return s.strip()
+
+
+def is_non_benefit_noise(title: str, content: str) -> bool:
+    combined = f"{title} {content}".strip()
+    noise_patterns = [
+        r"카페\s*개설",
+        r"블로그\s*개설",
+        r"사용\s*가이드",
+        r"이용\s*방법\s*안내",
+        r"설정\s*방법",
+        r"회원가입\s*방법\s*안내",
+        r"초보\s*가이드",
+    ]
+    has_reward_hint = bool(
+        re.search(r"(\d[\d,]*\s*(원|p|포인트|캐시|머니|상품권)|지급|증정|리워드|혜택)", combined, re.IGNORECASE)
+    )
+    if not has_reward_hint:
+        return True
+    for pat in noise_patterns:
+        if re.search(pat, combined, re.IGNORECASE) and not re.search(r"(지급|증정|리워드|캐시백|환급)", combined, re.IGNORECASE):
+            return True
+    return False
 
 
 def cleanup_expired_events():
@@ -38,7 +107,6 @@ def cleanup_expired_events():
         print("🧹 [통합] 기간 만료 이벤트 자동 정화 완료")
     except Exception as e:
         print(f"Cleanup error: {e}")
-
 
 
 def fetch_channel_items(channel_key: str, endpoint: str, queries: list[str], display: int = 1) -> list[dict]:
@@ -148,15 +216,15 @@ def analyze_post(title: str, content: str, post_url: str, channel: str):
     원본링크: {post_url}
 
     규칙:
-    - is_valid: 추천인 코드, 초대코드, 신규가입 혜택, 계좌 개설 혜택, 앱테크 가입 리워드 등 실질적인 가입·추천 수익 정보가 있으면 true, 단순 잡담·단순 퀴즈·무관한 글은 false.
+    - is_valid: 실질적인 금전·포인트·상품권·리워드 등 이벤트 혜택이 명시된 경우에만 true. 카페 개설 홍보, 단순 사용 가이드/이용 안내, 잡담, 단순 퀴즈, 무관한 글은 반드시 false.
     - title: [추천인], [계좌개설], [신규가입], [초대코드] 등의 핵심 키워드를 살린 깔끔한 제목 (25자 이내)
-    - summary: 추천인/가입 조건, 참여 방법, 예상 혜택을 요약 (초대코드/추천인 관련 안내가 있으면 핵심 조건 포함)
+    - summary: 1~3줄(1~2문장)로 작성하세요. 한국어 띄어쓰기·맞춤법·단위(예: 원, P, %, 일)를 표준어로 교정하세요. 원문에 명시된 경우에만 참여 대상(신규/기존)·핵심 행동·지급 시점을 담고, 원문에 없는 조건이나 혜택·시점은 절대 추측하거나 생성하지 마세요.
     - category: 반드시 다음 4가지 중 하나로만 분류할 것:
-        1. "100%즉시지급" (추천인 입력, 신규가입, 계좌개설, 출석체크 등 조건 충족 시 지급되는 리워드·혜택)
+        1. "100%즉시지급" (원문에 확정 지급 혜택이 명시된 경우에만 부여. 조건부·추첨·미확정 혜택이면 다른 카테고리 선택)
         2. "퀴즈·미션정답" (정답 입력이 핵심인 퀴즈/미션류)
         3. "추첨이벤트" (응모 후 추첨 당첨 지급 이벤트)
         4. "특가핫딜" (할인/특가 쇼핑 정보)
-    - reward: 예상 혜택 (예: '추천인 혜택 5,000원', '계좌개설 리워드', '신규가입 포인트')
+    - reward: 원문에 명시된 혜택만 간결히 기재 (예: '추천인 혜택 5,000원', '신규가입 포인트')
     - end_date: 마감일이 명시되어 있다면 "YYYY-MM-DD", 없으면 null
     - target_url: 원본링크({post_url})
     """
@@ -184,17 +252,46 @@ def analyze_post(title: str, content: str, post_url: str, channel: str):
                 return {"is_valid": False}
 
 
+def load_existing_dedup_sets() -> tuple[set[str], set[str], set[str]]:
+    """기존 전체 데이터(pending, active, published, expired)의 source_id, 정규화 URL, 정규화 제목 로드"""
+    source_ids: set[str] = set()
+    norm_urls: set[str] = set()
+    norm_titles: set[str] = set()
+
+    try:
+        resp = supabase.table("events").select("source_id,title,url").execute()
+        for row in (resp.data or []):
+            sid = (row.get("source_id") or "").strip()
+            if sid:
+                source_ids.add(sid)
+            u = normalize_url(row.get("url") or "")
+            if u:
+                norm_urls.add(u)
+            t = normalize_title(row.get("title") or "")
+            if t:
+                norm_titles.add(t)
+    except Exception as e:
+        print(f"기존 중복 데이터 조회 오류: {e}")
+
+    return source_ids, norm_urls, norm_titles
+
+
 def main():
     print("🚀 [통합 줍줍타임 크롤러 - 추천인/가입/계좌개설 특화] 시작...")
 
     cleanup_expired_events()
+    existing_ids, existing_urls, existing_titles = load_existing_dedup_sets()
+
     posts = fetch_all_events_via_api()
     print(f"총 수집된 원본 후보 글: {len(posts)}개")
     new_count = 0
 
     for item in posts:
-        existing = supabase.table("events").select("id").eq("source_id", item["source_id"]).execute()
-        if existing.data:
+        norm_post_url = normalize_url(item["post_url"])
+        if item["source_id"] in existing_ids or (norm_post_url and norm_post_url in existing_urls):
+            continue
+
+        if is_non_benefit_noise(item["raw_title"], item["raw_content"]):
             continue
 
         parsed = analyze_post(
@@ -207,26 +304,39 @@ def main():
             time.sleep(4)
             continue
 
-        clean_title = parsed.get("title") or item["raw_title"]
+        clean_title = (parsed.get("title") or item["raw_title"] or "").strip()
+        target_url = (parsed.get("target_url") or item["post_url"] or "").strip()
+        norm_target_url = normalize_url(target_url)
+        norm_clean_title = normalize_title(clean_title)
 
-        title_check = supabase.table("events").select("id").eq("title", clean_title).execute()
-        if title_check.data:
+        if (
+            (norm_target_url and norm_target_url in existing_urls)
+            or (norm_clean_title and norm_clean_title in existing_titles)
+        ):
             continue
 
         row_data = {
             "title": clean_title,
-            "summary": parsed.get("summary", ""),
-            "category": parsed.get("category", "100%즉시지급"),
-            "reward": parsed.get("reward", "추천인/가입 혜택"),
+            "summary": (parsed.get("summary") or "").strip(),
+            "category": (parsed.get("category") or "추첨이벤트").strip(),
+            "reward": (parsed.get("reward") or "").strip(),
             "is_referral": True,
-            "referral_code": None,  # 본인 추천인 코드 발급 후 관리자 페이지에서 직접 입력
+            "referral_code": None,
             "status": "pending",
             "source_id": item["source_id"],
-            "url": parsed.get("target_url") or item["post_url"],
+            "url": target_url,
             "end_date": parsed.get("end_date") or None,
         }
 
         supabase.table("events").insert(row_data).execute()
+        existing_ids.add(item["source_id"])
+        if norm_post_url:
+            existing_urls.add(norm_post_url)
+        if norm_target_url:
+            existing_urls.add(norm_target_url)
+        if norm_clean_title:
+            existing_titles.add(norm_clean_title)
+
         print(f"⏳ [승인 대기 적재 - {item['channel']}] {clean_title}")
         new_count += 1
 
