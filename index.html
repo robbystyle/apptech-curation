@@ -4,34 +4,33 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>줍줍타임 - 실시간 앱테크·퀴즈·혜택 모음</title>
+<link rel="canonical" href="https://apptech-curation.sunnythink7.workers.dev/">
 <meta name="google-site-verification" content="RzKTttwdXVsiClcmIj_KaY3Ib047lKx-FozRIg_1Ci0" />
- <link rel="apple-touch-icon" href="/clock-icon.png">
- <link rel="manifest" href="/manifest.json">
- <meta name="naver-site-verification" content="e84eaab806207d9f4bfa047a14fe234e069d925a" />
- <!-- 🔍 구글 검색 최적화(SEO) 메타 태그 추가 -->
-  <meta name="description" content="캐시워크 돈버는퀴즈 정답, 토스 행운퀴즈, 100% 즉시 지급 앱테크와 특가 핫딜 정보를 실시간으로 확인하세요.">
-  <meta name="keywords" content="앱테크, 캐시워크 정답, 토스 퀴즈, 줍줍타임, 돈버는퀴즈, 앱테크 추천, 100%즉시지급">
-  <meta name="robots" content="index, follow">
-  <meta property="og:title" content="줍줍타임 - 실시간 앱테크·퀴즈·혜택 모음">
-  <meta property="og:description" content="매일 업데이트되는 퀴즈 정답과 100% 즉시 지급 앱테크 정보를 확인하세요!">
-  <meta property="og:type" content="website">
+<link rel="apple-touch-icon" href="/clock-icon.png">
+<link rel="manifest" href="/manifest.json">
+<meta name="naver-site-verification" content="e84eaab806207d9f4bfa047a14fe234e069d925a" />
+<meta name="description" content="캐시워크 돈버는퀴즈 정답, 토스 행운퀴즈, 100% 즉시 지급 앱테크와 특가 핫딜 정보를 실시간으로 확인하세요.">
+<meta name="keywords" content="앱테크, 캐시워크 정답, 토스 퀴즈, 줍줍타임, 돈버는퀴즈, 앱테크 추천, 100%즉시지급">
+<meta name="robots" content="index, follow">
+<meta property="og:title" content="줍줍타임 - 실시간 앱테크·퀴즈·혜택 모음">
+<meta property="og:description" content="매일 업데이트되는 퀴즈 정답과 100% 즉시 지급 앱테크 정보를 확인하세요!">
+<meta property="og:type" content="website">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root { --primary: #ff4757; --bg: #f5f6fa; --card: #ffffff; --text: #2f3542; --sub: #747d8c; }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; }
   body { background: var(--bg); color: var(--text); max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: 96px; }
-  
+
   .sticky-top-wrapper { position: sticky; top: 0; z-index: 100; background: var(--bg); }
   header { background: var(--card); padding: 16px 20px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
   header h1 { font-size: 20px; font-weight: 800; color: var(--primary); letter-spacing: -0.5px; }
   .live-badge { font-size: 11px; background: #ffeaa7; color: #d63031; padding: 4px 8px; border-radius: 12px; font-weight: 700; }
-  
+
   .tabs { display: flex; gap: 8px; padding: 12px 16px; background: var(--card); overflow-x: auto; border-bottom: 1px solid #eee; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
   .tab { padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; background: #f1f2f6; color: var(--sub); border: none; white-space: nowrap; cursor: pointer; }
   .tab.active { background: var(--primary); color: #fff; }
 
-  /* 📢 텔레그램 채널 구독 유도 배너 */
   .tg-promo-wrap { padding: 14px 16px 0; }
   .tg-promo-banner {
     display: flex;
@@ -69,15 +68,77 @@
   }
   .tg-promo-btn:hover { background: #0077b5; }
   .tg-promo-btn:active { transform: scale(0.97); }
-  
-  .feed { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
-  .card { background: var(--card); border-radius: 16px; padding: 18px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); display: flex; flex-direction: column; }
-  .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-  .cat { font-size: 11px; font-weight: 700; color: var(--primary); background: #fff0f1; padding: 4px 8px; border-radius: 6px; }
-  .period { font-size: 11px; color: var(--sub); font-weight: 600; }
-  .title { font-size: 16px; font-weight: 700; line-height: 1.4; margin-bottom: 6px; }
-  .reward { font-size: 15px; font-weight: 800; color: #1e90ff; margin-bottom: 8px; }
-  .summary { font-size: 13px; color: #57606f; line-height: 1.5; background: #f8f9fa; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; white-space: pre-line; }
+
+  .sort-bar {
+    padding: 12px 16px 2px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .sort-label {
+    font-size: 12px;
+    color: var(--sub);
+    font-weight: 600;
+    word-break: keep-all;
+  }
+  .sort-toggle-group {
+    display: inline-flex;
+    background: #e5e7eb;
+    padding: 3px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+  .sort-btn {
+    border: none;
+    background: transparent;
+    color: #4b5563;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .sort-btn.active {
+    background: #ffffff;
+    color: var(--primary);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  }
+
+  .feed { padding: 14px 16px; padding-bottom: 84px; display: flex; flex-direction: column; gap: 14px; }
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+    display: flex;
+    flex-direction: column;
+    word-break: keep-all;
+    transition: box-shadow 0.25s ease, border-color 0.25s ease;
+    border: 2px solid transparent;
+  }
+  .card.page-hidden { display: none; }
+  .card.event-highlight {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px rgba(255, 71, 87, 0.2), 0 8px 20px rgba(0, 0, 0, 0.08);
+  }
+  .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .cat { font-size: 11px; font-weight: 700; color: var(--primary); background: #fff0f1; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+  .period-wrap { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+  .period { font-size: 11px; color: var(--sub); font-weight: 600; white-space: nowrap; }
+  .dday-badge {
+    font-size: 10px;
+    font-weight: 800;
+    color: #b91c1c;
+    background: #fee2e2;
+    padding: 2px 6px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  .title { font-size: 16px; font-weight: 700; line-height: 1.4; margin-bottom: 6px; word-break: keep-all; }
+  .reward { font-size: 15px; font-weight: 800; color: #1e90ff; margin-bottom: 8px; word-break: keep-all; }
+  .summary { font-size: 13px; color: #57606f; line-height: 1.5; background: #f8f9fa; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; white-space: pre-line; word-break: keep-all; }
 
   .ref-box { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #fff8f8; border: 1px dashed #ffb8be; padding: 9px 12px; border-radius: 10px; margin-bottom: 12px; }
   .ref-info { font-size: 13px; color: #2f3542; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -90,9 +151,43 @@
   .btn-group { display: flex; gap: 8px; margin-top: auto; }
   .btn { flex: 1; padding: 12px; border-radius: 10px; font-size: 14px; font-weight: 700; text-align: center; text-decoration: none; border: none; cursor: pointer; }
   .btn-link { background: var(--primary); color: #fff; }
-  .empty { text-align: center; color: var(--sub); padding: 50px 20px; font-size: 14px; grid-column: 1 / -1; }
+  .empty { text-align: center; color: var(--sub); padding: 50px 20px; font-size: 14px; grid-column: 1 / -1; word-break: keep-all; }
 
-  /* ⬆️ 우측 하단 동그란 TOP 버튼 */
+  .pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 16px 18px;
+    flex-wrap: wrap;
+  }
+  .page-btn {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid #d1d5db;
+    background: #ffffff;
+    color: #374151;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .page-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+  }
+
+  .site-footer {
+    padding: 12px 18px 24px;
+    text-align: center;
+    font-size: 11px;
+    color: #8c95a6;
+    line-height: 1.5;
+    word-break: keep-all;
+  }
+
   .top-btn {
     position: fixed;
     right: 18px;
@@ -137,7 +232,6 @@
     .tg-promo-banner { flex-direction: column; align-items: stretch; text-align: center; }
   }
 
-  /* 💻 태블릿 및 PC 넓은 화면 반응형 레이아웃 */
   @media (min-width: 768px) {
     body {
       max-width: 1160px;
@@ -171,8 +265,11 @@
       font-size: 13px;
       padding: 10px 16px;
     }
+    .sort-bar {
+      padding: 14px 0 2px;
+    }
     .feed {
-      padding: 20px 0;
+      padding: 20px 0 84px;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 18px;
@@ -225,7 +322,6 @@
   </div>
 </div>
 
-<!-- 📢 텔레그램 채널 구독 유도 배너 -->
 <section class="tg-promo-wrap" aria-label="텔레그램 실시간 알림 안내">
   <div class="tg-promo-banner">
     <div class="tg-promo-text">
@@ -237,11 +333,24 @@
   </div>
 </section>
 
+<div class="sort-bar">
+  <span class="sort-label" id="sortStatusText">마감임박순 정렬</span>
+  <div class="sort-toggle-group" role="group" aria-label="정렬 기준 선택">
+    <button type="button" class="sort-btn active" id="sortDeadlineBtn" data-sort="deadline">마감임박순</button>
+    <button type="button" class="sort-btn" id="sortLatestBtn" data-sort="latest">최신순</button>
+  </div>
+</div>
+
 <main class="feed" id="feed">
-  <div class="empty">실시간 혜택을 불러오는 중입니다...</div>
+  <div class="empty">현재 게시된 이벤트가 없습니다.</div>
 </main>
 
-<!-- ⬆️ 우측 하단 동그란 TOP 버튼 -->
+<nav class="pagination" id="pagination" aria-label="페이지 네비게이션"></nav>
+
+<footer class="site-footer">
+  일부 추천코드·링크 참여 시 운영자에게 소정의 혜택이 지급될 수 있습니다.
+</footer>
+
 <button type="button" class="top-btn" id="scrollTopBtn" onclick="scrollToTopSmooth()" aria-label="맨 위로 이동">
   TOP
 </button>
@@ -262,12 +371,17 @@
 <script>
   const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
-  
+  const PAGE_SIZE = 10;
+
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   let eventsData = [];
   let selectedCat = '전체';
+  let sortMode = 'deadline'; // 'deadline' | 'latest'
+  let currentPage = 1;
   let deferredInstallPrompt = null;
+  let targetEventId = new URLSearchParams(window.location.search).get('event') || '';
+  let hasHandledTargetEvent = false;
 
   function escapeHtml(str) {
     if (!str) return '';
@@ -287,11 +401,73 @@
     }).format(new Date());
   }
 
+  function parseDateOnly(val) {
+    if (!val) return '';
+    return String(val).split('T')[0].trim();
+  }
+
   function isExpiredEvent(item) {
-    if (!item.end_date) return false;
-    const dateOnly = String(item.end_date).split('T')[0];
+    const dateOnly = parseDateOnly(item.end_date);
     if (!dateOnly) return false;
     return dateOnly < getTodayKst();
+  }
+
+  function calcDdayBadge(endDateVal) {
+    const dateOnly = parseDateOnly(endDateVal);
+    if (!dateOnly) return '';
+    const todayStr = getTodayKst();
+    const [ty, tm, td] = todayStr.split('-').map(Number);
+    const [ey, em, ed] = dateOnly.split('-').map(Number);
+    if (!ty || !ey) return '';
+    const diffDays = Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(ty, tm - 1, td)) / 86400000);
+    if (diffDays < 0) return '마감됨';
+    if (diffDays === 0) return '오늘 마감';
+    return `D-${diffDays}`;
+  }
+
+  function matchesCategory(cat, filterCat) {
+    if (filterCat === '전체') return true;
+    const c = cat || '';
+    if (filterCat === '100%즉시지급') return c === '100%즉시지급' || c === 'event' || c === '선착순혜택' || c === '100%지급';
+    if (filterCat === '퀴즈·미션정답') return c === '퀴즈·미션정답' || c === 'quiz' || c === '오늘의퀴즈' || c === '퀴즈';
+    if (filterCat === '추첨이벤트') return c === '추첨이벤트' || c === 'event';
+    if (filterCat === '특가핫딜') return c === '특가핫딜' || c === 'hotdeal' || c === '핫딜';
+    return c === filterCat;
+  }
+
+  function sortItems(list, mode) {
+    return [...list].sort((a, b) => {
+      if (mode === 'latest') {
+        const aCreated = a.createdMs || Date.parse(a.created_at || 0) || 0;
+        const bCreated = b.createdMs || Date.parse(b.created_at || 0) || 0;
+        return bCreated - aCreated;
+      }
+      const aDate = parseDateOnly(a.end_date);
+      const bDate = parseDateOnly(b.end_date);
+      if (aDate && bDate) {
+        if (aDate !== bDate) return aDate < bDate ? -1 : 1;
+      } else if (aDate && !bDate) {
+        return -1;
+      } else if (!aDate && bDate) {
+        return 1;
+      }
+      const aCreated = a.createdMs || Date.parse(a.created_at || 0) || 0;
+      const bCreated = b.createdMs || Date.parse(b.created_at || 0) || 0;
+      return bCreated - aCreated;
+    });
+  }
+
+  function hydrateInitialDomItems() {
+    const feed = document.getElementById('feed');
+    if (!feed) return [];
+    const cards = Array.from(feed.querySelectorAll('article.card'));
+    return cards.map((el) => {
+      const id = el.getAttribute('data-id') || '';
+      const category = el.getAttribute('data-category') || '';
+      const end_date = el.getAttribute('data-end-date') || '';
+      const createdMs = Number(el.getAttribute('data-created-at') || 0) || 0;
+      return { id, category, end_date, createdMs, el };
+    });
   }
 
   function isStandaloneMode() {
@@ -416,6 +592,147 @@
     }
   }
 
+  function buildCardElement(item) {
+    const article = document.createElement('article');
+    article.className = 'card';
+    const idStr = String(item.id || '');
+    const catStr = String(item.category || '기타');
+    const dateOnly = parseDateOnly(item.end_date);
+    const createdMs = Date.parse(item.created_at || 0) || 0;
+
+    article.setAttribute('data-id', idStr);
+    article.setAttribute('data-category', catStr);
+    article.setAttribute('data-end-date', dateOnly);
+    article.setAttribute('data-created-at', String(createdMs));
+
+    let periodText = '상시 진행';
+    let ddayHtml = '';
+    if (dateOnly) {
+      periodText = `~ ${dateOnly} 마감`;
+      const ddayText = calcDdayBadge(dateOnly);
+      if (ddayText) {
+        ddayHtml = `<span class="dday-badge">${escapeHtml(ddayText)}</span>`;
+      }
+    }
+
+    const refCode = String(item.referral_code || '').trim();
+    const hasRef = Boolean(refCode);
+    article.setAttribute('data-has-ref', hasRef ? '1' : '0');
+
+    const linkRel = hasRef ? 'sponsored noopener noreferrer' : 'noopener noreferrer';
+    const targetHref = item.url || item.target_url || '#';
+
+    const refHtml = hasRef ? `
+      <div class="ref-box">
+        <div class="ref-info">
+          <span class="ref-label">추천코드:</span>
+          <span class="ref-code">${escapeHtml(refCode)}</span>
+        </div>
+        <button type="button" class="btn-copy" data-code="${escapeHtml(refCode)}">코드 복사</button>
+      </div>
+    ` : '';
+
+    article.innerHTML = `
+      <div class="card-top">
+        <span class="cat">${escapeHtml(catStr)}</span>
+        <span class="period-wrap"><span class="period">${escapeHtml(periodText)}</span>${ddayHtml}</span>
+      </div>
+      <h2 class="title">${escapeHtml(item.title || '')}</h2>
+      <div class="reward">${escapeHtml(item.reward || '')}</div>
+      ${item.summary ? `<div class="summary">${escapeHtml(item.summary)}</div>` : ''}
+      ${refHtml}
+      <div class="btn-group">
+        <a class="btn btn-link" href="${escapeHtml(targetHref)}" target="_blank" rel="${linkRel}">
+          혜택 받으러 가기
+        </a>
+      </div>
+    `;
+
+    return article;
+  }
+
+  function renderPagination(totalPages) {
+    const nav = document.getElementById('pagination');
+    if (!nav) return;
+    if (totalPages <= 1) {
+      nav.innerHTML = '';
+      return;
+    }
+
+    let html = '';
+    for (let p = 1; p <= totalPages; p++) {
+      html += `<button type="button" class="page-btn ${p === currentPage ? 'active' : ''}" data-page="${p}">${p}</button>`;
+    }
+    nav.innerHTML = html;
+  }
+
+  function focusTargetEventIfNeeded(orderedMatchingItems) {
+    if (!targetEventId || hasHandledTargetEvent) return;
+    const idx = orderedMatchingItems.findIndex((item) => String(item.id) === String(targetEventId));
+    if (idx === -1) return;
+
+    hasHandledTargetEvent = true;
+    const targetPage = Math.floor(idx / PAGE_SIZE) + 1;
+    if (currentPage !== targetPage) {
+      currentPage = targetPage;
+      renderFeed();
+    }
+
+    const targetEl = orderedMatchingItems[idx].el;
+    if (targetEl) {
+      requestAnimationFrame(() => {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetEl.classList.add('event-highlight');
+        setTimeout(() => {
+          targetEl.classList.remove('event-highlight');
+        }, 2500);
+      });
+    }
+  }
+
+  function renderFeed() {
+    const feed = document.getElementById('feed');
+    const sortStatusText = document.getElementById('sortStatusText');
+    if (sortStatusText) {
+      sortStatusText.textContent = sortMode === 'latest' ? '최신순 정렬' : '마감임박순 정렬';
+    }
+
+    const sortedAll = sortItems(eventsData, sortMode);
+    const matching = sortedAll.filter((item) => matchesCategory(item.category, selectedCat));
+
+    const totalPages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
+    if (currentPage > totalPages) currentPage = 1;
+
+    const startIdx = (currentPage - 1) * PAGE_SIZE;
+    const endIdx = startIdx + PAGE_SIZE;
+    const visibleSet = new Set(matching.slice(startIdx, endIdx).map((it) => it.el));
+
+    // DOM에서 삭제하지 않고 순서 정렬 + CSS(display: none)로만 숨겨 구글봇이 전체 카드를 읽을 수 있게 유지
+    const fragment = document.createDocumentFragment();
+    sortedAll.forEach((item) => {
+      if (!item.el) return;
+      const isVisible = visibleSet.has(item.el);
+      item.el.classList.toggle('page-hidden', !isVisible);
+      fragment.appendChild(item.el);
+    });
+
+    const emptyEl = feed.querySelector('.empty');
+    if (emptyEl) emptyEl.remove();
+
+    if (matching.length === 0) {
+      const noMatchDiv = document.createElement('div');
+      noMatchDiv.className = 'empty';
+      noMatchDiv.textContent = '현재 게시된 이벤트가 없습니다.';
+      fragment.appendChild(noMatchDiv);
+    }
+
+    feed.innerHTML = '';
+    feed.appendChild(fragment);
+
+    renderPagination(totalPages);
+    focusTargetEventIfNeeded(matching);
+  }
+
   async function fetchEvents() {
     const { data, error } = await db
       .from('events')
@@ -424,79 +741,69 @@
       .order('created_at', { ascending: false });
 
     if (error) {
-      document.getElementById('feed').innerHTML = `<div class="empty">데이터 로딩 실패: ${escapeHtml(error.message)}</div>`;
-      return;
-    }
-    eventsData = (data || []).filter(item => !isExpiredEvent(item));
-    renderFeed();
-  }
-
-  function renderFeed() {
-    const feed = document.getElementById('feed');
-    
-    let filtered = eventsData;
-    if (selectedCat !== '전체') {
-      filtered = eventsData.filter(item => {
-        const cat = item.category || '';
-        if (selectedCat === '100%즉시지급') return cat === '100%즉시지급' || cat === 'event' || cat === '선착순혜택' || cat === '100%지급';
-        if (selectedCat === '퀴즈·미션정답') return cat === '퀴즈·미션정답' || cat === 'quiz' || cat === '오늘의퀴즈' || cat === '퀴즈';
-        if (selectedCat === '추첨이벤트') return cat === '추첨이벤트' || cat === 'event';
-        if (selectedCat === '특가핫딜') return cat === '특가핫딜' || cat === 'hotdeal' || cat === '핫딜';
-        return cat === selectedCat;
-      });
-    }
-
-    if (filtered.length === 0) {
-      feed.innerHTML = `<div class="empty">현재 게시된 이벤트가 없습니다.</div>`;
-      return;
-    }
-
-    feed.innerHTML = filtered.map(item => {
-      let periodText = '상시 진행';
-      if (item.end_date) {
-        const dateOnly = String(item.end_date).split('T')[0];
-        periodText = `~ ${dateOnly} 마감`;
+      if (!eventsData.length) {
+        document.getElementById('feed').innerHTML = `<div class="empty">데이터 로딩 실패: ${escapeHtml(error.message)}</div>`;
       }
+      return;
+    }
 
-      const refCode = (item.referral_code || '').trim();
-      const refHtml = refCode ? `
-        <div class="ref-box">
-          <div class="ref-info">
-            <span class="ref-label">추천코드:</span>
-            <span class="ref-code">${escapeHtml(refCode)}</span>
-          </div>
-          <button type="button" class="btn-copy" data-code="${escapeHtml(refCode)}" onclick="copyReferralCode(this)">코드 복사</button>
-        </div>
-      ` : '';
+    const freshItems = (data || [])
+      .filter((item) => !isExpiredEvent(item))
+      .map((item) => ({
+        ...item,
+        createdMs: Date.parse(item.created_at || 0) || 0,
+        el: buildCardElement(item)
+      }));
 
-      return `
-        <article class="card">
-          <div class="card-top">
-            <span class="cat">${escapeHtml(item.category || '기타')}</span>
-            <span class="period">${periodText}</span>
-          </div>
-          <h2 class="title">${escapeHtml(item.title)}</h2>
-          <div class="reward">${escapeHtml(item.reward || '')}</div>
-          ${item.summary ? `<div class="summary">${escapeHtml(item.summary)}</div>` : ''}
-          ${refHtml}
-          <div class="btn-group">
-            <a class="btn btn-link" href="${escapeHtml(item.url || item.target_url || '#')}" target="_blank" rel="noopener">
-               혜택 받으러 가기
-            </a>
-          </div>
-        </article>
-      `;
-    }).join('');
+    eventsData = freshItems;
+    renderFeed();
   }
 
   document.getElementById('categoryTabs').addEventListener('click', (e) => {
     if (!e.target.classList.contains('tab')) return;
-    document.querySelectorAll('.tab').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach((btn) => btn.classList.remove('active'));
     e.target.classList.add('active');
     selectedCat = e.target.dataset.cat;
+    currentPage = 1;
     renderFeed();
   });
 
+  document.getElementById('sortDeadlineBtn').addEventListener('click', () => {
+    sortMode = 'deadline';
+    currentPage = 1;
+    document.getElementById('sortDeadlineBtn').classList.add('active');
+    document.getElementById('sortLatestBtn').classList.remove('active');
+    renderFeed();
+  });
+
+  document.getElementById('sortLatestBtn').addEventListener('click', () => {
+    sortMode = 'latest';
+    currentPage = 1;
+    document.getElementById('sortLatestBtn').classList.add('active');
+    document.getElementById('sortDeadlineBtn').classList.remove('active');
+    renderFeed();
+  });
+
+  document.getElementById('pagination').addEventListener('click', (e) => {
+    const btn = e.target.closest('.page-btn');
+    if (!btn) return;
+    const p = Number(btn.getAttribute('data-page'));
+    if (p && p !== currentPage) {
+      currentPage = p;
+      renderFeed();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+
+  document.getElementById('feed').addEventListener('click', (e) => {
+    const copyBtn = e.target.closest('.btn-copy');
+    if (!copyBtn) return;
+    copyReferralCode(copyBtn);
+  });
+
+  // SSR로 내려온 초기 카드를 즉시 바인딩 후 최신 데이터 동기화
+  eventsData = hydrateInitialDomItems();
+  renderFeed();
   fetchEvents();
 </script>
 </body>
