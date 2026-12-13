@@ -125,7 +125,7 @@
     // ⚙️ 텔레그램 발송 및 블로그 복붙용 글 생성 백엔드 주소
     const PUBLISH_NOTIFY_API_URL = 'https://apptech-curation.sunnythink7.workers.dev/api/publish-notify';
     // ⚙️ 웹앱 상세페이지 URL 생성용 기본 도메인
-    const WEBAPP_BASE_URL = 'https://apptech-curation.sunnythink7.workers.dev/';
+    const WEBAPP_BASE_URL = 'https://apptech-curation.sunnythink7.workers.dev';
     // ⚙️ 텔레그램 채널 주소
     const TELEGRAM_CHANNEL_URL = 'https://t.me/my_apptech';
 
@@ -176,7 +176,6 @@
     function cleanBrokenBracketTitle(rawTitle) {
       let t = String(rawTitle || '').trim();
       if (!t) return '새 이벤트';
-      // 앞에 여는 '[' 없이 '100%지급] 제목' 또는 '] 제목' 형태로 시작하는 깨진 괄호 정리
       t = t.replace(/^\s*\]\s*/, '');
       if (!t.startsWith('[') && /^[^\[\]]+\]/.test(t)) {
         t = t.replace(/^([^\[\]]+)\]\s*/, '$1 ').trim();
@@ -185,7 +184,6 @@
     }
 
     function stripLeadingBracketTag(title) {
-      // 제목 맨 앞에 이미 [100%지급] 같은 태그가 있으면 카테고리 태그와 중복되지 않게 분리
       return String(title || '').replace(/^\[[^\]]+\]\s*/, '').trim();
     }
 
@@ -281,10 +279,11 @@
       const endDateEl = document.getElementById('edit-end-date-' + eventId);
       const catEl = document.getElementById('edit-category-' + eventId);
 
+      const cleanBase = WEBAPP_BASE_URL.replace(/\/$/, '');
       const detailUrl =
         overrides.detail_url ||
         cached.detail_url ||
-        `${WEBAPP_BASE_URL}/?id=${encodeURIComponent(eventId)}`;
+        `${cleanBase}/?event=${encodeURIComponent(eventId)}`;
 
       return {
         event_id: String(eventId),
@@ -577,7 +576,6 @@
       btn.textContent = '처리 중...';
 
       try {
-        // 1. Supabase events 테이블 저장 및 게시 상태('active') 반영
         const updateData = {
           category: category,
           title: title,
@@ -598,8 +596,8 @@
           throw new Error('DB 저장 실패: ' + dbError.message);
         }
 
-        // 2. 백엔드 호출: 텔레그램 중복 방지 발송
-        const detailUrl = `${WEBAPP_BASE_URL}/?id=${encodeURIComponent(eventId)}`;
+        const cleanBase = WEBAPP_BASE_URL.replace(/\/$/, '');
+        const detailUrl = `${cleanBase}/?event=${encodeURIComponent(eventId)}`;
         const resendCheckbox = document.getElementById('resend-telegram-' + eventId);
         const resendTelegram = Boolean(resendCheckbox && resendCheckbox.checked);
 
@@ -623,7 +621,6 @@
           throw new Error(result.error || result.detail || '텔레그램 처리 실패');
         }
 
-        // 3. 메타 정보 저장 및 700~900자 랜덤 조합 블로그 초안 생성 -> 하단 칸에 즉시 표시
         const meta = getEventMetaForDraft(eventId, {
           category: category,
           title: title,
@@ -665,7 +662,6 @@
 
         alert(`최종 게시 완료!\n${tgMsg}\n아래 [블로그 글 복사] 버튼으로 바로 복사하세요.`);
 
-        // 로컬 캐시 동기화
         allEvents = allEvents.map(ev => {
           if (String(ev.id) === String(eventId)) {
             return {
@@ -689,7 +685,6 @@
       const feedback = document.getElementById('blog-feedback-' + eventId);
       if (!textarea) return;
 
-      // 복사 버튼 클릭 시마다 새로운 랜덤 문단 조합으로 갱신
       const meta = getEventMetaForDraft(eventId);
       blogMetaCache[eventId] = meta;
       const freshDraft = buildRandomizedBlogDraft(meta);
@@ -706,7 +701,6 @@
 
       let copied = false;
 
-      // 1) 모바일/웹뷰에서 안정적인 textarea 선택 + execCommand('copy') 우선 시도
       try {
         const prevReadOnly = textarea.readOnly;
         textarea.readOnly = false;
@@ -719,7 +713,6 @@
         copied = false;
       }
 
-      // 2) 위 방식이 안 될 경우 Clipboard API 시도
       if (!copied && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
         try {
           await navigator.clipboard.writeText(text);
@@ -737,7 +730,17 @@
     }
 
     async function deleteEvent(eventId) {
-      if (!confirm('정말 이 이벤트를 삭제하시겠습니까?')) return;
+      const targetEv = allEvents.find(ev => String(ev.id) === String(eventId));
+      const titleEl = document.getElementById('edit-title-' + eventId);
+      const evTitle = (titleEl ? titleEl.value.trim() : '') || (targetEv && targetEv.title) || '해당 이벤트';
+      const effectiveStatus = targetEv ? getEffectiveStatus(targetEv) : '';
+
+      if (!confirm(`"${evTitle}" 이벤트를 삭제하시겠습니까?`)) return;
+
+      if (effectiveStatus === 'active') {
+        if (!confirm(`현재 메인에 게시 중인 이벤트입니다. 정말 삭제하시겠습니까?\n(${evTitle})`)) return;
+      }
+
       const { error } = await db.from('events').delete().eq('id', eventId);
       if (error) {
         alert('삭제 실패: ' + error.message);
@@ -791,3 +794,4 @@
   </script>
 </body>
 </html>
+
