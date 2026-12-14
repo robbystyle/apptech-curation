@@ -341,9 +341,7 @@
   </div>
 </div>
 
-<main class="feed" id="feed">
-  <div class="empty">현재 게시된 이벤트가 없습니다.</div>
-</main>
+<main class="feed" id="feed"></main>
 
 <nav class="pagination" id="pagination" aria-label="페이지 네비게이션"></nav>
 
@@ -379,6 +377,7 @@
   let selectedCat = '전체';
   let sortMode = 'deadline'; // 'deadline' | 'latest'
   let currentPage = 1;
+  let isInitialSyncDone = false;
   let deferredInstallPrompt = null;
   let targetEventId = new URLSearchParams(window.location.search).get('event') || '';
   let hasHandledTargetEvent = false;
@@ -716,10 +715,7 @@
       fragment.appendChild(item.el);
     });
 
-    const emptyEl = feed.querySelector('.empty');
-    if (emptyEl) emptyEl.remove();
-
-    if (matching.length === 0) {
+    if (matching.length === 0 && isInitialSyncDone) {
       const noMatchDiv = document.createElement('div');
       noMatchDiv.className = 'empty';
       noMatchDiv.textContent = '현재 게시된 이벤트가 없습니다.';
@@ -739,6 +735,8 @@
       .select('*')
       .in('status', ['active', 'published'])
       .order('created_at', { ascending: false });
+
+    isInitialSyncDone = true;
 
     if (error) {
       if (!eventsData.length) {
