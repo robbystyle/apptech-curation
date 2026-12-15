@@ -35,6 +35,32 @@ TRACKING_PARAMS = {
     "srsltid",
 }
 
+GENERIC_STOPWORDS = {
+    "추천인",
+    "코드",
+    "초대코드",
+    "신규가입",
+    "신규",
+    "가입",
+    "계좌개설",
+    "계좌",
+    "개설",
+    "이벤트",
+    "혜택",
+    "지급",
+    "증정",
+    "리워드",
+    "포인트",
+    "적립",
+    "참여",
+    "방법",
+    "후기",
+    "안내",
+    "당첨",
+    "모음",
+    "정리",
+}
+
 
 def now_kst() -> datetime:
     return datetime.now(KST)
@@ -68,11 +94,49 @@ def normalize_url(url: str) -> str:
         return re.sub(r"/+$", "", raw.lower())
 
 
-def normalize_title(title: str) -> str:
-    s = (title or "").lower()
+def strip_brackets(text: str) -> str:
+    s = text or ""
     s = re.sub(r"\[[^\]]*\]", " ", s)
+    s = re.sub(r"\([^\)]*\)", " ", s)
+    s = re.sub(r"【[^】]*】", " ", s)
+    s = re.sub(r"〈[^〉]*〉", " ", s)
+    s = re.sub(r"<[^>]*>", " ", s)
+    return s
+
+
+def normalize_title(title: str) -> str:
+    s = strip_brackets((title or "").lower())
     s = re.sub(r"[^0-9a-z가-힣]", "", s)
     return s.strip()
+
+
+def extract_title_tokens(title: str) -> set[str]:
+    """유사 제목 판별용 핵심 키워드 토큰 추출"""
+    s = strip_brackets((title or "").lower())
+    tokens = re.findall(r"[0-9a-z가-힣]{2,}", s)
+    meaningful = {tok for tok in tokens if tok not in GENERIC_STOPWORDS}
+    return meaningful if meaningful else set(tokens)
+
+
+def is_similar_title(title: str, existing_token_sets: list[set[str]]) -> bool:
+    """기존 제목들과 핵심 키워드 겹침(Jaccard 유사도 및 교집합 수)으로 중복 여부 판별"""
+    cur_tokens = extract_title_tokens(title)
+    if len(cur_tokens) < 2:
+        return False
+
+    for prev_tokens in existing_token_sets:
+        if len(prev_tokens) < 2:
+            continue
+        inter = cur_tokens & prev_tokens
+        if len(inter) < 2:
+            continue
+        union = cur_tokens | prev_tokens
+        jaccard = len(inter) / len(union)
+        min_side_ratio = len(inter) / min(len(cur_tokens), len(prev_tokens))
+        if jaccard >= 0.65 or min_side_ratio >= 0.8:
+            return True
+
+    return False
 
 
 def is_non_benefit_noise(title: str, content: str) -> bool:
@@ -252,11 +316,12 @@ def analyze_post(title: str, content: str, post_url: str, channel: str):
                 return {"is_valid": False}
 
 
-def load_existing_dedup_sets() -> tuple[set[str], set[str], set[str]]:
-    """기존 전체 데이터(pending, active, published, expired)의 source_id, 정규화 URL, 정규화 제목 로드"""
+def load_existing_dedup_sets() -> tuple[set[str], set[str], set[str], list[set[str]]]:
+    """기존 전체 데이터(pending, active, published, expired)의 source_id, 정규화 URL, 정규화 제목, 키워드 토큰 로드"""
     source_ids: set[str] = set()
     norm_urls: set[str] = set()
     norm_titles: set[str] = set()
+    title_token_sets: list[set[str]] = []
 
     try:
         resp = supabase.table("events").select("source_id,title,url").execute()
@@ -267,20 +332,24 @@ def load_existing_dedup_sets() -> tuple[set[str], set[str], set[str]]:
             u = normalize_url(row.get("url") or "")
             if u:
                 norm_urls.add(u)
-            t = normalize_title(row.get("title") or "")
+            raw_t = row.get("title") or ""
+            t = normalize_title(raw_t)
             if t:
                 norm_titles.add(t)
+            tokens = extract_title_tokens(raw_t)
+            if len(tokens) >= 2:
+                title_token_sets.append(tokens)
     except Exception as e:
         print(f"기존 중복 데이터 조회 오류: {e}")
 
-    return source_ids, norm_urls, norm_titles
+    return source_ids, norm_urls, norm_titles, title_token_sets
 
 
 def main():
     print("🚀 [통합 줍줍타임 크롤러 - 추천인/가입/계좌개설 특화] 시작...")
 
     cleanup_expired_events()
-    existing_ids, existing_urls, existing_titles = load_existing_dedup_sets()
+    existing_ids, existing_urls, existing_titles, existing_token_sets = load_existing_dedup_sets()
 
     posts = fetch_all_events_via_api()
     print(f"총 수집된 원본 후보 글: {len(posts)}개")
@@ -288,7 +357,19 @@ def main():
 
     for item in posts:
         norm_post_url = normalize_url(item["post_url"])
+        norm_raw_title = normalize_title(item["raw_title"])
+
+        # 1차 중복 검사: source_id, 정규화 URL, 원본 제목 완전일치, 유사 제목
         if item["source_id"] in existing_ids or (norm_post_url and norm_post_url in existing_urls):
+            print(f"⏭️ [중복 스킵-URL/ID] {item['raw_title']}")
+            continue
+
+        if norm_raw_title and norm_raw_title in existing_titles:
+            print(f"⏭️ [중복 스킵-원문제목] {item['raw_title']}")
+            continue
+
+        if is_similar_title(item["raw_title"], existing_token_sets):
+            print(f"⏭️ [중복 스킵-유사제목] {item['raw_title']}")
             continue
 
         if is_non_benefit_noise(item["raw_title"], item["raw_content"]):
@@ -309,10 +390,13 @@ def main():
         norm_target_url = normalize_url(target_url)
         norm_clean_title = normalize_title(clean_title)
 
+        # 2차 중복 검사: Gemini 요약 제목·타겟 URL 기준
         if (
             (norm_target_url and norm_target_url in existing_urls)
             or (norm_clean_title and norm_clean_title in existing_titles)
+            or is_similar_title(clean_title, existing_token_sets)
         ):
+            print(f"⏭️ [중복 스킵-요약제목/URL] {clean_title}")
             continue
 
         row_data = {
@@ -334,8 +418,17 @@ def main():
             existing_urls.add(norm_post_url)
         if norm_target_url:
             existing_urls.add(norm_target_url)
+        if norm_raw_title:
+            existing_titles.add(norm_raw_title)
         if norm_clean_title:
             existing_titles.add(norm_clean_title)
+
+        raw_tokens = extract_title_tokens(item["raw_title"])
+        clean_tokens = extract_title_tokens(clean_title)
+        if len(raw_tokens) >= 2:
+            existing_token_sets.append(raw_tokens)
+        if len(clean_tokens) >= 2:
+            existing_token_sets.append(clean_tokens)
 
         print(f"⏳ [승인 대기 적재 - {item['channel']}] {clean_title}")
         new_count += 1
