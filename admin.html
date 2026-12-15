@@ -5,6 +5,67 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>줍줍타임 관리자 페이지</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .admin-item-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 6px;
+      margin-right: 6px;
+      border-radius: 6px;
+      background: #1e293b;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      vertical-align: middle;
+    }
+
+    .admin-dup-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fcd34d;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .admin-pagination {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      margin: 16px 0 24px;
+    }
+
+    .admin-page-btn {
+      min-width: 34px;
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
+      color: #1e293b;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .admin-page-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+
+    .admin-page-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  </style>
 </head>
 <body style="font-family: sans-serif; background: #f3f4f6; margin: 0; padding: 20px; padding-bottom: 80px;">
 
@@ -78,6 +139,7 @@
       <div id="admin-event-container">
         <p style="color: #555; font-weight: bold;">데이터를 불러오는 중입니다...</p>
       </div>
+      <div id="admin-pagination"></div>
 
       <div id="manual-register-section" style="margin-top: 40px; padding-top: 20px; border-top: 2px dashed #ccc;">
         <h3>✍️ 새 이벤트 직접 등록 (즉시 게시)</h3>
@@ -129,6 +191,11 @@
     // ⚙️ 텔레그램 채널 주소
     const TELEGRAM_CHANNEL_URL = 'https://t.me/my_apptech';
 
+    // 📄 관리자 목록 5개 단위 페이지네이션 상태
+    const ADMIN_PAGE_SIZE = 5;
+    let currentAdminPage = 1;
+    let currentFilteredEvents = [];
+
     // 📝 700~900자 블로그 포스팅용 문단 블록 풀 (유사문서 방어 및 체류시간 보강)
     const BLOG_INTROS = [
       "안녕하세요! 오늘도 바쁜 하루 속에서 잠깐 시간 내어 챙길 수 있는 알짜 혜택 소식을 빠르게 정리해 왔습니다.\n요즘 생활비나 커피값 한 잔이라도 아끼려는 분들이 많아지면서, 참여 방법이 간단하면서도 보상이 확실한 이벤트가 특히 인기가 높은데요.\n오늘 소개해 드릴 내용 역시 조건과 참여 절차가 명확해서 한 번쯤 꼭 살펴보실 만한 정보입니다.",
@@ -168,6 +235,78 @@
     let allEvents = [];
     const blogDraftCache = {};
     const blogMetaCache = {};
+
+    const DUP_STOPWORDS = new Set([
+      '추천인', '코드', '초대코드', '신규가입', '신규', '가입', '계좌개설', '계좌', '개설',
+      '이벤트', '혜택', '지급', '증정', '리워드', '포인트', '적립', '참여', '방법', '후기', '안내'
+    ]);
+
+    function normalizeTitleForDup(rawTitle) {
+      return String(rawTitle || '')
+        .replace(/\[[^\]]*\]/g, ' ')
+        .replace(/\([^\)]*\)/g, ' ')
+        .replace(/[^\p{L}\p{N}]/gu, '')
+        .toLowerCase()
+        .trim();
+    }
+
+    function extractTokensForDup(rawTitle) {
+      const cleaned = String(rawTitle || '')
+        .replace(/\[[^\]]*\]/g, ' ')
+        .replace(/\([^\)]*\)/g, ' ')
+        .toLowerCase();
+      const matches = cleaned.match(/[\p{L}\p{N}]{2,}/gu) || [];
+      const filtered = matches.filter(tok => !DUP_STOPWORDS.has(tok));
+      return new Set(filtered.length > 0 ? filtered : matches);
+    }
+
+    function normalizeUrlForDup(rawUrl) {
+      const s = String(rawUrl || '').trim();
+      if (!s || s === '#') return '';
+      try {
+        const u = new URL(s);
+        const dropParams = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'gclid', 'ref', 'referral', 'from', 'n_media', 'n_query', 'n_rank', 'n_ad_group', 'n_ad', 'n_keyword_id', 'n_match', 'n_campaign_type', 'n_ad_type', 'n_mall_pid', 'n_dk', 'n_order'];
+        dropParams.forEach(k => u.searchParams.delete(k));
+        let path = u.pathname.replace(/\/+$/, '');
+        return `${u.hostname.toLowerCase()}${path}${u.search ? u.search : ''}`;
+      } catch (_) {
+        return s.split('?')[0].replace(/\/+$/, '').toLowerCase();
+      }
+    }
+
+    function findDuplicateMatch(ev, pool) {
+      const normTitle = normalizeTitleForDup(ev.title);
+      const normUrl = normalizeUrlForDup(ev.url || ev.link);
+      const curTokens = extractTokensForDup(ev.title);
+
+      for (const other of pool) {
+        if (String(other.id) === String(ev.id)) continue;
+        const otherTitle = normalizeTitleForDup(other.title);
+        const otherUrl = normalizeUrlForDup(other.url || other.link);
+
+        if (normUrl && otherUrl && normUrl === otherUrl) {
+          return { reason: '동일 링크', other };
+        }
+        if (normTitle && otherTitle && normTitle.length >= 6 && normTitle === otherTitle) {
+          return { reason: '동일 제목', other };
+        }
+
+        const otherTokens = extractTokensForDup(other.title);
+        if (curTokens.size >= 2 && otherTokens.size >= 2) {
+          let interCount = 0;
+          curTokens.forEach(tok => {
+            if (otherTokens.has(tok)) interCount += 1;
+          });
+          if (interCount >= 2) {
+            const minLen = Math.min(curTokens.size, otherTokens.size);
+            if (interCount / minLen >= 0.75) {
+              return { reason: '유사 제목', other };
+            }
+          }
+        }
+      }
+      return null;
+    }
 
     function pickRandom(arr) {
       return arr[Math.floor(Math.random() * arr.length)];
@@ -378,6 +517,8 @@
     async function handleAdminLogout() {
       await db.auth.signOut();
       allEvents = [];
+      currentFilteredEvents = [];
+      currentAdminPage = 1;
       showLoginScreen();
     }
 
@@ -405,7 +546,9 @@
     async function loadAdminEvents() {
       loadInstallStats();
       const container = document.getElementById('admin-event-container');
+      const paginationEl = document.getElementById('admin-pagination');
       container.innerHTML = '<p style="color: #2563eb; font-weight: bold;">🔄 데이터 로딩 시도 중...</p>';
+      if (paginationEl) paginationEl.innerHTML = '';
 
       try {
         if (!window.supabase) {
@@ -441,6 +584,7 @@
       const selectedCat = document.getElementById('filter-category').value;
       const selectedStatus = document.getElementById('filter-status').value;
       const container = document.getElementById('admin-event-container');
+      const paginationEl = document.getElementById('admin-pagination');
       const countBadge = document.getElementById('filter-count');
 
       let filtered = allEvents;
@@ -462,15 +606,42 @@
         });
       }
 
-      countBadge.innerText = '검색 결과: ' + filtered.length + '개';
+      currentFilteredEvents = filtered;
+      currentAdminPage = 1;
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / ADMIN_PAGE_SIZE));
+      countBadge.innerText = filtered.length > 0
+        ? `검색 결과: ${filtered.length}개 (${currentAdminPage}/${totalPages}페이지)`
+        : '검색 결과: 0개';
 
       if (filtered.length === 0) {
         container.innerHTML = '<p style="color: #666; font-weight: bold; text-align: center; padding: 20px;">조건에 일치하는 이벤트가 없습니다. (총 수집 데이터: ' + allEvents.length + '개)</p>';
+        if (paginationEl) paginationEl.innerHTML = '';
         return;
       }
 
+      renderAdminPage();
+    }
+
+    function renderAdminPage() {
+      const container = document.getElementById('admin-event-container');
+      const paginationEl = document.getElementById('admin-pagination');
+      const countBadge = document.getElementById('filter-count');
+
+      const totalItems = currentFilteredEvents.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / ADMIN_PAGE_SIZE));
+      if (currentAdminPage > totalPages) currentAdminPage = totalPages;
+
+      countBadge.innerText = `검색 결과: ${totalItems}개 (${currentAdminPage}/${totalPages}페이지)`;
+
+      const startIdx = (currentAdminPage - 1) * ADMIN_PAGE_SIZE;
+      const pageItems = currentFilteredEvents.slice(startIdx, startIdx + ADMIN_PAGE_SIZE);
+
       container.innerHTML = '';
-      filtered.forEach(function(ev) {
+      pageItems.forEach(function(ev, idx) {
+        const itemNumber = startIdx + idx + 1;
+        const dupMatch = findDuplicateMatch(ev, allEvents);
+
         const card = document.createElement('div');
         card.style.cssText = 'background: #fff; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);';
 
@@ -490,12 +661,18 @@
         const refCodeVal = ev.referral_code || '';
         const cachedBlog = blogDraftCache[ev.id] || '';
 
+        const dupBadgeHtml = dupMatch
+          ? '<span class="admin-dup-badge" title="' + escapeHtml((dupMatch.other && dupMatch.other.title) || '') + '">⚠️ ' + escapeHtml(dupMatch.reason) + ' 의심</span>'
+          : '';
+
         card.innerHTML =
-          '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px; flex-wrap: wrap;">' +
-            '<div style="font-size: 11px; font-weight: bold; color: ' + statusColor + ';">' +
-              '상태: [ ' + escapeHtml(effectiveStatus.toUpperCase()) + ' ]' +
-              (isExpired && rawStatus !== 'expired' ? ' (마감일 경과)' : '') +
-              ' · 텔레그램: ' + (tgSent ? '<span style="color:#0284c7;">발송완료</span>' : '<span style="color:#6b7280;">미발송</span>') +
+          '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; flex-wrap: wrap;">' +
+            '<div style="display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 11px; font-weight: bold; color: ' + statusColor + ';">' +
+              '<span class="admin-item-num">' + itemNumber + '</span>' +
+              '<span>상태: [ ' + escapeHtml(effectiveStatus.toUpperCase()) + ' ]</span>' +
+              (isExpired && rawStatus !== 'expired' ? '<span>(마감일 경과)</span>' : '') +
+              '<span>· 텔레그램: ' + (tgSent ? '<span style="color:#0284c7;">발송완료</span>' : '<span style="color:#6b7280;">미발송</span>') + '</span>' +
+              dupBadgeHtml +
             '</div>' +
             (linkUrl !== '#' ? '<a href="' + escapeHtml(linkUrl) + '" target="_blank" rel="noopener" style="font-size: 12px; background: #e0f2fe; color: #0284c7; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">🔗 원본 링크 방문</a>' : '') +
           '</div>' +
@@ -555,6 +732,31 @@
 
         container.appendChild(card);
       });
+
+      renderAdminPagination(paginationEl, totalPages);
+    }
+
+    function renderAdminPagination(container, totalPages) {
+      if (!container) return;
+      if (totalPages <= 1) {
+        container.innerHTML = '';
+        return;
+      }
+
+      let html = `<button type="button" class="admin-page-btn" ${currentAdminPage === 1 ? 'disabled' : ''} onclick="goAdminPage(${currentAdminPage - 1})">이전</button>`;
+
+      for (let p = 1; p <= totalPages; p++) {
+        html += `<button type="button" class="admin-page-btn ${p === currentAdminPage ? 'active' : ''}" onclick="goAdminPage(${p})">${p}</button>`;
+      }
+
+      html += `<button type="button" class="admin-page-btn" ${currentAdminPage === totalPages ? 'disabled' : ''} onclick="goAdminPage(${currentAdminPage + 1})">다음</button>`;
+      container.innerHTML = html;
+    }
+
+    function goAdminPage(page) {
+      currentAdminPage = page;
+      renderAdminPage();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     async function publishFinalEvent(eventId) {
@@ -794,4 +996,3 @@
   </script>
 </body>
 </html>
-
