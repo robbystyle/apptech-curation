@@ -188,8 +188,10 @@
     const PUBLISH_NOTIFY_API_URL = 'https://apptech-curation.sunnythink7.workers.dev/api/publish-notify';
     // ⚙️ 웹앱 상세페이지 URL 생성용 기본 도메인
     const WEBAPP_BASE_URL = 'https://apptech-curation.sunnythink7.workers.dev';
-    // ⚙️ 텔레그램 채널 주소
+    // ⚙️ 텔레그램 채널 주소 (내부 발송용 유지)
     const TELEGRAM_CHANNEL_URL = 'https://t.me/my_apptech';
+    // 📢 일평균 트래픽 기준 도달 전까지 블로그 복붙용 글에서 외부 텔레그램 채널 링크 숨김 (추후 true로 변경 시 재개)
+    const SHOW_TELEGRAM_PROMO = false;
 
     // 📄 관리자 목록 5개 단위 페이지네이션 상태
     const ADMIN_PAGE_SIZE = 5;
@@ -388,7 +390,9 @@
         '▶ 바로가기 및 빠른 소식 안내'
       ];
       if (detailUrl) linkLines.push(`- 상세 안내 및 참여하기: ${detailUrl}`);
-      if (channelUrl) linkLines.push(`- 실시간 앱테크 텔레그램 알림방: ${channelUrl}`);
+      if (SHOW_TELEGRAM_PROMO && channelUrl) {
+        linkLines.push(`- 실시간 앱테크 텔레그램 알림방: ${channelUrl}`);
+      }
 
       const hashtags = buildHashtags({ category, title: fixedTitle });
 
