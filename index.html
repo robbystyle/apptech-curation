@@ -32,6 +32,7 @@
   .tab.active { background: var(--primary); color: #fff; }
 
   .tg-promo-wrap { padding: 14px 16px 0; }
+  .tg-promo-wrap.hidden { display: none; }
   .tg-promo-banner {
     display: flex;
     align-items: center;
@@ -322,7 +323,7 @@
   </div>
 </div>
 
-<section class="tg-promo-wrap" aria-label="텔레그램 실시간 알림 안내">
+<section class="tg-promo-wrap hidden" id="tgPromoSection" aria-label="텔레그램 실시간 알림 안내">
   <div class="tg-promo-banner">
     <div class="tg-promo-text">
       📢 매일 올라오는 꿀 앱테크를 가장 빠르게 확인하려면?
@@ -381,6 +382,8 @@
   const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
   const PAGE_SIZE = 10;
+  // 📢 일평균 트래픽 기준 도달 전까지 외부 텔레그램 채널 안내 일시 숨김 (추후 true로 변경 시 재개)
+  const SHOW_TELEGRAM_PROMO = false;
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -392,6 +395,12 @@
   let deferredInstallPrompt = null;
   let targetEventId = new URLSearchParams(window.location.search).get('event') || '';
   let hasHandledTargetEvent = false;
+
+  function syncTelegramPromoVisibility() {
+    const section = document.getElementById('tgPromoSection');
+    if (!section) return;
+    section.classList.toggle('hidden', !SHOW_TELEGRAM_PROMO);
+  }
 
   function escapeHtml(str) {
     if (!str) return '';
@@ -560,6 +569,7 @@
   });
 
   window.addEventListener('DOMContentLoaded', () => {
+    syncTelegramPromoVisibility();
     if (isStandaloneMode()) {
       recordAppInstall('standalone');
     }
@@ -809,6 +819,8 @@
     if (!copyBtn) return;
     copyReferralCode(copyBtn);
   });
+
+  syncTelegramPromoVisibility();
 
   // SSR로 내려온 초기 카드를 즉시 바인딩 후 최신 데이터 동기화
   eventsData = hydrateInitialDomItems();
