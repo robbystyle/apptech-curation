@@ -2,6 +2,13 @@ const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz";
 const DEFAULT_WEBAPP_BASE_URL = "https://apptech-curation.sunnythink7.workers.dev";
 const DEFAULT_CHANNEL_URL = "https://t.me/my_apptech";
+// 🧩 퀴즈·미션정답 카테고리 SSR 초기 카드 노출 여부 (index.html의 SHOW_QUIZ_CATEGORY와 동일하게 유지)
+const SHOW_QUIZ_CATEGORY = false;
+
+function isQuizCategory(cat) {
+  const c = String(cat || "").trim();
+  return c === "퀴즈·미션정답" || c === "quiz" || c === "오늘의퀴즈" || c === "퀴즈";
+}
 
 function sendJson(status, payload) {
   return new Response(JSON.stringify(payload), {
@@ -318,7 +325,9 @@ async function fetchActiveEventsForSsr(env) {
   const rows = await resp.json();
   const todayKst = getTodayKstStr();
   const validRows = (Array.isArray(rows) ? rows : []).filter(
-    (item) => !isExpiredDate(item.end_date, todayKst)
+    (item) =>
+      !isExpiredDate(item.end_date, todayKst) &&
+      (SHOW_QUIZ_CATEGORY || !isQuizCategory(item.category))
   );
   return { items: sortEventsDeadlineFirst(validRows), todayKst };
 }
