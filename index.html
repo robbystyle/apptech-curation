@@ -30,6 +30,7 @@
   .tabs::-webkit-scrollbar { display: none; }
   .tab { padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; background: #f1f2f6; color: var(--sub); border: none; white-space: nowrap; cursor: pointer; }
   .tab.active { background: var(--primary); color: #fff; }
+  .tab.hidden { display: none; }
 
   .tg-promo-wrap { padding: 14px 16px 0; }
   .tg-promo-wrap.hidden { display: none; }
@@ -384,6 +385,8 @@
   const PAGE_SIZE = 10;
   // 📢 일평균 트래픽 기준 도달 전까지 외부 텔레그램 채널 안내 일시 숨김 (추후 true로 변경 시 재개)
   const SHOW_TELEGRAM_PROMO = false;
+  // 🧩 퀴즈·미션정답 카테고리 탭 및 관련 항목 일시 숨김 (추후 true로 변경 시 재개)
+  const SHOW_QUIZ_CATEGORY = false;
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -400,6 +403,24 @@
     const section = document.getElementById('tgPromoSection');
     if (!section) return;
     section.classList.toggle('hidden', !SHOW_TELEGRAM_PROMO);
+  }
+
+  function syncQuizCategoryVisibility() {
+    const quizTab = document.querySelector('#categoryTabs .tab[data-cat="퀴즈·미션정답"]');
+    if (quizTab) {
+      quizTab.classList.toggle('hidden', !SHOW_QUIZ_CATEGORY);
+      if (!SHOW_QUIZ_CATEGORY && (selectedCat === '퀴즈·미션정답' || quizTab.classList.contains('active'))) {
+        quizTab.classList.remove('active');
+        const allTab = document.querySelector('#categoryTabs .tab[data-cat="전체"]');
+        if (allTab) allTab.classList.add('active');
+        selectedCat = '전체';
+      }
+    }
+  }
+
+  function isQuizCategory(cat) {
+    const c = cat || '';
+    return c === '퀴즈·미션정답' || c === 'quiz' || c === '오늘의퀴즈' || c === '퀴즈';
   }
 
   function escapeHtml(str) {
@@ -445,10 +466,11 @@
   }
 
   function matchesCategory(cat, filterCat) {
+    if (!SHOW_QUIZ_CATEGORY && isQuizCategory(cat)) return false;
     if (filterCat === '전체') return true;
     const c = cat || '';
     if (filterCat === '100%즉시지급') return c === '100%즉시지급' || c === 'event' || c === '선착순혜택' || c === '100%지급';
-    if (filterCat === '퀴즈·미션정답') return c === '퀴즈·미션정답' || c === 'quiz' || c === '오늘의퀴즈' || c === '퀴즈';
+    if (filterCat === '퀴즈·미션정답') return isQuizCategory(c);
     if (filterCat === '추첨이벤트') return c === '추첨이벤트' || c === 'event';
     if (filterCat === '특가핫딜') return c === '특가핫딜' || c === 'hotdeal' || c === '핫딜';
     return c === filterCat;
@@ -570,6 +592,7 @@
 
   window.addEventListener('DOMContentLoaded', () => {
     syncTelegramPromoVisibility();
+    syncQuizCategoryVisibility();
     if (isStandaloneMode()) {
       recordAppInstall('standalone');
     }
@@ -821,6 +844,7 @@
   });
 
   syncTelegramPromoVisibility();
+  syncQuizCategoryVisibility();
 
   // SSR로 내려온 초기 카드를 즉시 바인딩 후 최신 데이터 동기화
   eventsData = hydrateInitialDomItems();
